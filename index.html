@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Agent Router</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--side:#f4f4f6;--bd:#dcdce0;--acc:#4f46e5;--user:#eef0ff;--code:#f0f0f3}
+@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#ececf0;--mut:#9a9aa2;--side:#1e1e21;--bd:#333338;--acc:#818cf8;--user:#23244a;--code:#222226}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);display:flex;height:100vh}
+aside{width:290px;background:var(--side);border-right:1px solid var(--bd);padding:16px;overflow:auto;flex-shrink:0}
+aside h2{margin:0 0 12px;font-size:16px}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
+input[type=password],input[type=text],select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:14px}
+.seg{display:flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;padding:7px;background:var(--bg);color:var(--fg);cursor:pointer;font:inherit}
+.seg button.on{background:var(--acc);color:#fff}
+.btn{width:100%;margin-top:14px;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer;font:inherit}
+.models{font-size:12px;color:var(--mut);margin-top:6px}.models code{font-size:11px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{padding:14px 20px;border-bottom:1px solid var(--bd)}
+header h1{margin:0;font-size:18px}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+#chat{flex:1;overflow:auto;padding:20px}
+.msg{max-width:860px;margin:0 auto 18px;padding:12px 14px;border-radius:10px;border:1px solid var(--bd)}
+.msg.user{background:var(--user);border-color:transparent}
+.msg pre{background:var(--code);padding:10px;border-radius:6px;overflow:auto}
+.msg code{background:var(--code);padding:1px 4px;border-radius:4px;font-size:13px}
+.msg pre code{background:none;padding:0}
+.msg>*:first-child{margin-top:0}.msg>*:last-child{margin-bottom:0}
+.err{color:#d33}
+details{margin-top:12px;border-top:1px dashed var(--bd);padding-top:8px;font-size:13px}
+summary{cursor:pointer;color:var(--mut)}
+details .step{margin:10px 0;padding:8px;background:var(--side);border-radius:6px}
+details pre{white-space:pre-wrap;max-height:220px;overflow:auto;margin:6px 0 0;font-size:12px}
+.warn{background:#fff4d6;color:#6b4e00;padding:6px 8px;border-radius:6px;margin:6px 0}
+form{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--bd)}
+textarea{flex:1;resize:none;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;max-height:160px}
+form button{padding:0 18px;border:0;border-radius:8px;background:var(--acc);color:#fff;cursor:pointer;font:inherit}
+form button:disabled{opacity:.5;cursor:wait}
+@media(max-width:760px){body{flex-direction:column;height:auto;min-height:100vh}aside{width:100%;border-right:0;border-bottom:1px solid var(--bd)}#chat{min-height:50vh}}
+</style>
+</head>
+<body>
+<aside>
+  <h2>Settings</h2>
+  <label for="key">OpenRouter API key</label>
+  <input type="password" id="key" placeholder="sk-or-v1-..." autocomplete="off">
+  <div class="row"><input type="checkbox" id="remember"><label for="remember" style="margin:0;font-size:13px;color:var(--fg)">Remember key on this device</label></div>
+  <label>Mode</label>
+  <div class="seg"><button id="mAuto" class="on" type="button">Auto</button><button id="mMan" type="button">Manual</button></div>
+  <div id="manWrap" style="display:none"><label for="spec">Specialist</label><select id="spec"></select></div>
+  <div class="row"><input type="checkbox" id="free"><label for="free" style="margin:0;font-size:13px;color:var(--fg)">Free-Tier Test Mode</label></div>
+  <label>Active models</label>
+  <div class="models" id="models"></div>
+  <button class="btn" id="clear" type="button">Clear Chat</button>
+</aside>
+<main>
+  <header><h1>🧭 Multi-Agent AI Router</h1><p>Auto-routes across specialists via OpenRouter. Start a prompt with <code>@research</code>, <code>@code</code>, <code>@reason</code>, <code>@plan</code>, <code>@review</code> or <code>@quick</code> to force one.</p></header>
+  <div id="chat"></div>
+  <form id="form"><textarea id="input" rows="1" placeholder="Ask anything…"></textarea><button id="send">Send</button></form>
+</main>
+
+<script>
+const BASE_URL = "https://openrouter.ai/api/v1/chat/completions";
+const FREE_MODEL = "openrouter/free";
+const MAX_STEPS = 4, HISTORY_TURNS = 12;
+
+const AGENTS = {
+  manager:  { label:"Manager / Router", model:"google/gemini-2.5-flash", strength:"" },
+  research: { label:"Researcher", model:"perplexity/sonar", strength:"live web search, fact-checking, docs lookup, current events, citations",
+    system:"You are a meticulous research specialist. Use live web search, cite sources with URLs, and separate facts from uncertainty." },
+  code:     { label:"Coder", model:"anthropic/claude-3.7-sonnet", strength:"writing, refactoring and debugging code; software architecture",
+    system:"You are an expert software engineer. Write clean, complete, runnable code in fenced blocks. Be concise outside the code." },
+  reason:   { label:"Reasoner", model:"deepseek/deepseek-r1", strength:"math, logic puzzles, algorithms, step-by-step problem solving, calculations",
+    system:"You are a rigorous reasoning specialist. Work step by step, verify your result, then state the final answer clearly." },
+  plan:     { label:"Planner / Writer", model:"google/gemini-2.5-pro", strength:"brainstorming, long-context synthesis, structured writing, project plans",
+    system:"You are a strategic planner and writer. Synthesize inputs into clear, well-structured plans and prose." },
+  review:   { label:"Reviewer", model:"anthropic/claude-3.7-sonnet", strength:"critiquing and QA of another agent's output, finding bugs, security and logic flaws",
+    system:"You are a skeptical reviewer. Critique the previous steps' output, list concrete problems, then give a corrected final version." },
+  quick:    { label:"Quick Answer", model:"google/gemini-2.5-flash", strength:"simple questions, short answers, casual chat, quick rewrites",
+    system:"Answer directly and briefly." }
+};
+const SPECIALISTS = Object.keys(AGENTS).filter(k => k !== "manager");
+const TAG_RE = new RegExp("^\\s*@(" + SPECIALISTS.join("|") + ")\\b\\s*", "i");
+
+const $ = id => document.getElementById(id);
+const state = { messages: [], mode: "Auto", busy: false };
+
+class AgentError extends Error {}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md = s => DOMPurify.sanitize(marked.parse(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const modelFor = (a, free) => free ? FREE_MODEL : AGENTS[a].model;
+
+function buildManagerSystem() {
+  const roster = SPECIALISTS.map(k => `- "${k}": ${AGENTS[k].strength}.`).join("\n");
+  return "You are the Manager of a multi-agent AI team. Pick the specialist whose strengths best match each part of the request, and order them as a pipeline when later steps need earlier outputs (e.g. research -> code -> review). " +
+    `Max ${MAX_STEPS} steps; use one step when enough. Each subtask must be self-contained.\nSpecialists:\n${roster}\n` +
+    'Respond with ONLY strict JSON, no fences:\n{"steps": [{"agent": "' + SPECIALISTS.join("|") + '", "subtask": "..."}], "reasoning": "..."}';
+}
+
+async function callLLM(key, model, messages, temperature = 0.4) {
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let resp;
+    try {
+      resp = await fetch(BASE_URL, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json",
+                   "HTTP-Referer": location.origin, "X-Title": "Multi-Agent Router" },
+        body: JSON.stringify({ model, messages, temperature })
+      });
+    } catch (e) { throw new AgentError("Network error reaching OpenRouter: " + e.message); }
+
+    if (resp.status === 429) {
+      lastErr = resp;
+      if (attempt === 0) { await sleep(3000); continue; }
+      throw new AgentError(`Rate limit (HTTP 429) on \`${model}\`. Wait a moment, or enable Free-Tier Test Mode / switch models.`);
+    }
+    if (resp.status === 401) throw new AgentError("Invalid or missing OpenRouter API key (HTTP 401).");
+    if (!resp.ok) {
+      let detail = ""; try { detail = (await resp.json()).error?.message || ""; } catch {}
+      throw new AgentError(`OpenRouter error ${resp.status} on \`${model}\`: ${detail}`);
+    }
+    const data = await resp.json();
+    if (data.error) throw new AgentError(`OpenRouter error on \`${model}\`: ${data.error.message || JSON.stringify(data.error)}`);
+    const text = (data.choices?.[0]?.message?.content || "").trim();
+    if (!text) throw new AgentError(`Model \`${model}\` returned an empty response.`);
+    return { text, tokens: data.usage?.total_tokens || 0 };
+  }
+  throw new AgentError("Failed after retry: " + (lastErr?.status || "unknown"));
+}
+
+function parsePlanJSON(raw) {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
+  try { return JSON.parse(cleaned); }
+  catch (e) {
+    const m = cleaned.match(/\{[\s\S]*\}/);
+    if (!m) throw e;
+    return JSON.parse(m[0]);
+  }
+}
+function validatePlan(plan) {
+  if (!Array.isArray(plan.steps) || !plan.steps.length) throw new Error("Plan has no steps.");
+  return plan.steps.slice(0, MAX_STEPS).map(s => {
+    const agent = String(s.agent || "").toLowerCase().trim(), subtask = String(s.subtask || "").trim();
+    if (!SPECIALISTS.includes(agent) || !subtask) throw new Error("Invalid step: " + JSON.stringify(s));
+    return { agent, subtask };
+  });
+}
+
+async function route(key, prompt, history, free) {
+  const model = modelFor("manager", free);
+  const msgs = [{ role: "system", content: buildManagerSystem() }, ...history.slice(-6), { role: "user", content: prompt }];
+  const { text: raw, tokens } = await callLLM(key, model, msgs, 0.1);
+  try {
+    const plan = parsePlanJSON(raw);
+    return { steps: validatePlan(plan), reasoning: String(plan.reasoning || ""), tokens, model, warn: null };
+  } catch (e) {
+    return { steps: [{ agent: "plan", subtask: prompt }], reasoning: "Fallback: router output could not be parsed.", tokens, model,
+      warn: `Router returned invalid JSON/plan (${e.message}). Falling back to the Planner agent. Raw output: ${raw.slice(0, 300)}` };
+  }
+}
+
+function buildStepMessages(agent, original, subtask, prior, history) {
+  const parts = [`<original_request>\n${original}\n</original_request>`];
+  if (prior.length) parts.push("<previous_steps>\n" + prior.map((p, i) =>
+    `<step_output step="${i + 1}" agent="${p.agent}">\n${p.output}\n</step_output>`).join("\n\n") + "\n</previous_steps>");
+  parts.push(`<your_subtask>\n${subtask}\n</your_subtask>\nComplete your subtask, building directly on any previous step outputs.`);
+  return [{ role: "system", content: AGENTS[agent].system }, ...history, { role: "user", content: parts.join("\n\n") }];
+}
+
+async function runPipeline(key, prompt, history, mode, forcedAgent, free) {
+  const logs = { mode, free, manager: null, steps: [], warnings: [], total: 0 };
+  let clean = prompt, forced = null;
+  const m = prompt.match(TAG_RE);
+  if (m) { forced = m[1].toLowerCase(); clean = prompt.slice(m[0].length).trim() || prompt; }
+  else if (mode === "Manual") forced = forcedAgent;
+
+  let steps;
+  if (forced) {
+    steps = [{ agent: forced, subtask: clean }];
+    logs.manager = { model: null, tokens: 0, reasoning: `Manual override: forced \`${forced}\` specialist (manager skipped).` };
+  } else {
+    const r = await route(key, clean, history, free);
+    steps = r.steps; logs.total += r.tokens;
+    logs.manager = { model: r.model, tokens: r.tokens, reasoning: r.reasoning };
+    if (r.warn) logs.warnings.push(r.warn);
+  }
+
+  const outputs = [];
+  for (const step of steps) {
+    const model = modelFor(step.agent, free);
+    const msgs = buildStepMessages(step.agent, clean, step.subtask, outputs, history);
+    const { text, tokens } = await callLLM(key, model, msgs);
+    logs.total += tokens;
+    outputs.push({ agent: step.agent, output: text });
+    logs.steps.push({ agent: step.agent, label: AGENTS[step.agent].label, model, subtask: step.subtask, output: text, tokens });
+  }
+  return { answer: outputs[outputs.length - 1].output, logs };
+}
+
+/* ---------- UI ---------- */
+function logsHTML(l) {
+  let h = `<details><summary>Agent Routing &amp; Handoff Logs</summary><p><b>Mode:</b> ${esc(l.mode)} | <b>Free-tier test mode:</b> ${l.free} | <b>Total tokens:</b> ${l.total}</p>`;
+  if (l.manager) h += `<p><b>Manager</b> (<code>${esc(l.manager.model || "n/a")}</code>, ${l.manager.tokens} tokens): ${esc(l.manager.reasoning)}</p>`;
+  l.warnings.forEach(w => h += `<div class="warn">${esc(w)}</div>`);
+  l.steps.forEach((s, i) => h += `<div class="step"><b>Step ${i + 1}: ${esc(s.label)}</b> — <code>${esc(s.model)}</code> — ${s.tokens} tokens<br><i>Subtask:</i> ${esc(s.subtask)}<pre>${esc(s.output)}</pre></div>`);
+  return h + "</details>";
+}
+function addMsg(role, html, cls = "") {
+  const d = document.createElement("div");
+  d.className = "msg " + role + " " + cls; d.innerHTML = html;
+  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+  return d;
+}
+function renderAll() {
+  $("chat").innerHTML = "";
+  state.messages.forEach(m => addMsg(m.role, m.error ? `<span class="err">${esc(m.content)}</span>` : (m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : md(m.content)) + (m.logs ? logsHTML(m.logs) : "")));
+}
+function renderModels() {
+  const free = $("free").checked;
+  $("models").innerHTML = Object.keys(AGENTS).map(k => `${esc(AGENTS[k].label)}: <code>${esc(modelFor(k, free))}</code>`).join("<br>");
+}
+function setMode(m) {
+  state.mode = m;
+  $("mAuto").classList.toggle("on", m === "Auto"); $("mMan").classList.toggle("on", m === "Manual");
+  $("manWrap").style.display = m === "Manual" ? "block" : "none";
+}
+
+async function send() {
+  const prompt = $("input").value.trim();
+  if (!prompt || state.busy) return;
+  const key = $("key").value.trim();
+  if (!key) { alert("Please enter your OpenRouter API key in the sidebar."); return; }
+  try { $("remember").checked ? localStorage.setItem("or_key", key) : localStorage.removeItem("or_key"); } catch {}
+
+  const history = state.messages.filter(m => !m.error).slice(-HISTORY_TURNS).map(m => ({ role: m.role, content: m.content }));
+  state.messages.push({ role: "user", content: prompt });
+  $("input").value = ""; $("input").style.height = "auto";
+  addMsg("user", esc(prompt).replace(/\n/g, "<br>"));
+  const pending = addMsg("assistant", "<i>Routing and running agents…</i>");
+  state.busy = true; $("send").disabled = true;
+  try {
+    const { answer, logs } = await runPipeline(key, prompt, history, state.mode, $("spec").value, $("free").checked);
+    state.messages.push({ role: "assistant", content: answer, logs });
+    pending.innerHTML = md(answer) + logsHTML(logs);
+  } catch (e) {
+    const msg = e instanceof AgentError ? e.message : "Unexpected error: " + e.message;
+    state.messages.push({ role: "assistant", content: "⚠️ " + msg, error: true });
+    pending.innerHTML = `<span class="err">⚠️ ${esc(msg)}</span>`;
+  } finally {
+    state.busy = false; $("send").disabled = false;
+    $("chat").scrollTop = $("chat").scrollHeight; $("input").focus();
+  }
+}
+
+$("spec").innerHTML = SPECIALISTS.map(k => `<option value="${k}">${esc(AGENTS[k].label)}</option>`).join("");
+$("mAuto").onclick = () => setMode("Auto");
+$("mMan").onclick = () => setMode("Manual");
+$("free").onchange = renderModels;
+$("clear").onclick = () => { state.messages = []; renderAll(); };
+$("form").onsubmit = e => { e.preventDefault(); send(); };
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("input").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; });
+try { const k = localStorage.getItem("or_key"); if (k) { $("key").value = k; $("remember").checked = true; } } catch {}
+renderModels();
+</script>
+</body>
+</html>
