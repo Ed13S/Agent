@@ -1,30 +1,29 @@
-# 🧭 Multi-Agent AI Router
+# Agent Router
 
-Ask one question and let a team of AI models answer it. A manager AI reads your request and hands it to the best specialist, or chains several together, so you get the strengths of each model in one chat.
+Chat with a team of AI models, or let an agent work directly on your code. A manager picks the best model for each task, and the agent can read, edit and ship changes to your GitHub repositories or a folder on your computer.
 
-## What it does
+## Chat mode
 
-- **Research:** live web search and fact-checking
-- **Code:** writing and debugging code
-- **Reason:** maths, logic and step-by-step problems
-- **Plan:** brainstorming, writing and structured plans
-- **Review:** double-checks another AI's work
-- **Quick:** fast answers to simple questions
+- Ask anything and the right specialist answers: research, code, reasoning, planning, review or quick answers.
+- Chain specialists automatically, for example research first, then code.
+- Start a message with `@research`, `@code`, `@reason`, `@plan`, `@review` or `@quick` to choose one yourself.
+- Open the activity log under any answer to see which models ran and what they produced.
 
-## How to use it
+## Agent mode
 
-1. Open the page and paste your OpenRouter key in the sidebar.
-2. Type your question. In **Auto** mode the manager picks the right specialist(s) for you.
-3. To choose yourself, start your message with `@research`, `@code`, `@reason`, `@plan`, `@review` or `@quick`, or switch to **Manual** mode.
-4. Open **Agent Routing & Handoff Logs** under any answer to see which models were used, why, and how many tokens they took.
+- Open a GitHub repository or a local folder as your working directory.
+- Ask for a fix, a refactor, a new feature or tests. The agent explores the project, edits files and checks its work.
+- Every edit is staged for you to review first. Commit to a new branch and pull request, or write to your folder with an undo checkpoint.
+- Turn on Plan first to approve a step-by-step plan before anything changes.
+- On GitHub it can run your tests with GitHub Actions and fix failures, read git history, pull requests and issues, open issues, create repositories, enable Pages and check deployments.
+- It reads project rules from files like `CLAUDE.md`, and remembers decisions between sessions.
 
-## Free option
+## Your data
 
-Pick **Free only** in the sidebar to use the free version of each model at no cost. Free models can be slower and may hit usage limits sooner. Some models, such as Perplexity and Claude, have no free version, so a similar free model is used instead.
-
-## Privacy
-
-Your key and chats go directly from your browser to OpenRouter. Nothing is stored on any other server. Tick "Remember key" only on a device you trust.
+- Chats and activity logs are saved on your device, and you can export them.
+- Sign in with Google to sync chats, memory and settings across devices.
+- Your keys go straight to OpenRouter and GitHub and are never synced.
+- Light and dark themes, plus a free mode that costs nothing.
 
 ## License
 
