@@ -1,297 +1,1239 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Multi-Agent Router</title>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Router</title>
+<link rel="preconnect" href="https://openrouter.ai">
+<link rel="preconnect" href="https://api.github.com">
+<link id="hljs-css" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-:root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--side:#f4f4f6;--bd:#dcdce0;--acc:#4f46e5;--user:#eef0ff;--code:#f0f0f3}
-@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#ececf0;--mut:#9a9aa2;--side:#1e1e21;--bd:#333338;--acc:#818cf8;--user:#23244a;--code:#222226}}
+:root{--bg:#f6f6f3;--panel:#fff;--panel2:#f0f0ec;--fg:#16161a;--mut:#6b6b76;--bd:#e5e5df;--acc:#4f46e5;--accfg:#fff;--accs:rgba(79,70,229,.09);--ok:#16a34a;--warn:#b45309;--err:#dc2626;--code:#f4f4f0;--sh:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.07);--r:12px;color-scheme:light}
+[data-theme=dark]{--bg:#0d0d10;--panel:#15151a;--panel2:#1c1c22;--fg:#ececf1;--mut:#8d8d99;--bd:#2a2a32;--acc:#8b8cff;--accfg:#0d0d10;--accs:rgba(139,140,255,.14);--ok:#4ade80;--warn:#fbbf24;--err:#f87171;--code:#1a1a20;--sh:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);display:flex;height:100vh}
-aside{width:290px;background:var(--side);border-right:1px solid var(--bd);padding:16px;overflow:auto;flex-shrink:0}
-aside h2{margin:0 0 12px;font-size:16px}
-label{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
-input[type=password],input[type=text],select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
-.row{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:14px}
-.seg{display:flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
-.seg button{flex:1;border:0;padding:7px;background:var(--bg);color:var(--fg);cursor:pointer;font:inherit}
-.seg button.on{background:var(--acc);color:#fff}
-.btn{width:100%;margin-top:14px;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer;font:inherit}
-.models{font-size:12px;color:var(--mut);margin-top:6px}.models code{font-size:11px}
-main{flex:1;display:flex;flex-direction:column;min-width:0}
-header{padding:14px 20px;border-bottom:1px solid var(--bd)}
-header h1{margin:0;font-size:18px}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
-#chat{flex:1;overflow:auto;padding:20px}
-.msg{max-width:860px;margin:0 auto 18px;padding:12px 14px;border-radius:10px;border:1px solid var(--bd)}
-.msg.user{background:var(--user);border-color:transparent}
-.msg pre{background:var(--code);padding:10px;border-radius:6px;overflow:auto}
-.msg code{background:var(--code);padding:1px 4px;border-radius:4px;font-size:13px}
-.msg pre code{background:none;padding:0}
-.msg>*:first-child{margin-top:0}.msg>*:last-child{margin-bottom:0}
-.err{color:#d33}
-details{margin-top:12px;border-top:1px dashed var(--bd);padding-top:8px;font-size:13px}
-summary{cursor:pointer;color:var(--mut)}
-details .step{margin:10px 0;padding:8px;background:var(--side);border-radius:6px}
-details pre{white-space:pre-wrap;max-height:220px;overflow:auto;margin:6px 0 0;font-size:12px}
-.warn{background:#fff4d6;color:#6b4e00;padding:6px 8px;border-radius:6px;margin:6px 0}
-form{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--bd)}
-textarea{flex:1;resize:none;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;max-height:160px}
-form button{padding:0 18px;border:0;border-radius:8px;background:var(--acc);color:#fff;cursor:pointer;font:inherit}
-form button:disabled{opacity:.5;cursor:wait}
-@media(max-width:760px){body{flex-direction:column;height:auto;min-height:100vh}aside{width:100%;border-right:0;border-bottom:1px solid var(--bd)}#chat{min-height:50vh}}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+svg{flex-shrink:0}
+.app{display:grid;grid-template-columns:272px minmax(0,1fr);height:100dvh}
+.app.noside{grid-template-columns:0 minmax(0,1fr)}
+.app.noside #side{display:none}
+#side{background:var(--panel);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;padding:14px 12px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:15px;letter-spacing:-.01em;padding:4px 6px 14px}
+.brand svg{color:var(--acc)}
+.sess-list{flex:1;overflow:auto;margin:12px -4px 0;padding:0 4px}
+.grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:14px 8px 4px}
+.sess{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;cursor:pointer;color:var(--fg)}
+.sess:hover{background:var(--panel2)}
+.sess.on{background:var(--accs)}
+.sess span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess .x{opacity:0;border:0;background:none;color:var(--mut);padding:2px;display:flex}
+.sess:hover .x{opacity:1}
+.side-foot{padding-top:10px;border-top:1px solid var(--bd);display:flex;gap:8px}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.top{display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);z-index:5}
+.grow{flex:1}
+.ib{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:0;background:none;color:var(--mut)}
+.ib:hover{background:var(--panel2);color:var(--fg)}
+.badge{position:absolute;top:1px;right:0;min-width:16px;height:16px;border-radius:8px;background:var(--acc);color:var(--accfg);font-size:10px;font-weight:650;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--bd);background:var(--panel);color:var(--fg);max-width:260px}
+.chip:hover{border-color:var(--acc)}
+.chip span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip img{width:20px;height:20px;border-radius:50%}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--bd);background:var(--panel);font-weight:500}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--err)}
+.btn.ghost{background:none;border-color:transparent;color:var(--mut)}
+.btn.ghost:hover{color:var(--fg);background:var(--panel2)}
+.btn.wide{width:100%}
+.btn.sm{height:28px;padding:0 10px;font-size:13px;border-radius:7px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chat{flex:1;overflow:auto;padding:24px 20px 8px;scroll-behavior:smooth}
+.empty{max-width:720px;margin:9vh auto 0;text-align:center}
+.empty h1{font-size:30px;letter-spacing:-.02em;margin:0 0 8px}
+.empty p{color:var(--mut);margin:0 0 26px}
+.sugg{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.sugg button{padding:13px 14px;border:1px solid var(--bd);border-radius:var(--r);background:var(--panel);text-align:left;line-height:1.4}
+.sugg button:hover{border-color:var(--acc);box-shadow:var(--sh)}
+.sugg b{display:block;font-size:13px;margin-bottom:2px}
+.sugg span{color:var(--mut);font-size:12.5px}
+.msg{max-width:820px;margin:0 auto 22px}
+.msg.user{display:flex;justify-content:flex-end}
+.bub{background:var(--accs);border:1px solid color-mix(in srgb,var(--acc) 22%,transparent);padding:9px 14px;border-radius:14px 14px 4px 14px;max-width:88%;white-space:pre-wrap;word-break:break-word}
+.md>*:first-child{margin-top:0}.md>*:last-child{margin-bottom:0}
+.md p{margin:.6em 0}
+.md a{color:var(--acc)}
+.md pre{position:relative;background:var(--code);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;overflow:auto;font-size:13px;line-height:1.5}
+.md pre code{background:none;padding:0;font-size:inherit}
+.md code{background:var(--code);padding:1px 5px;border-radius:5px;font-size:.9em}
+.md table{border-collapse:collapse}.md th,.md td{border:1px solid var(--bd);padding:5px 10px}
+.md blockquote{margin:.6em 0;padding-left:12px;border-left:3px solid var(--bd);color:var(--mut)}
+.hljs{background:transparent!important}
+.copy{position:absolute;top:7px;right:7px;border:1px solid var(--bd);background:var(--panel);color:var(--mut);border-radius:6px;padding:3px 5px;display:flex;opacity:0}
+.md pre:hover .copy{opacity:1}
+.typing{display:inline-flex;gap:4px;padding:6px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--mut);animation:b 1.1s infinite ease-in-out}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.trace{margin:10px 0 0;border:1px solid var(--bd);border-radius:var(--r);background:var(--panel)}
+.trace>summary{cursor:pointer;padding:8px 12px;color:var(--mut);font-size:13px;list-style:none;display:flex;align-items:center;gap:8px}
+.trace>summary::-webkit-details-marker{display:none}
+.trace>summary svg{transition:transform .15s}
+.trace[open]>summary svg{transform:rotate(90deg)}
+.tbody{padding:2px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.ti{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:13px}
+.th{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.th code{font-weight:600}
+.mut{color:var(--mut)}.small{font-size:12px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pill{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--accs);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 25%,transparent)}
+.ti pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;font-size:12px;background:var(--code);border-radius:8px;padding:8px 10px}
+.ti details summary{cursor:pointer;color:var(--mut);font-size:12px;margin-top:4px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.st-run .dot{background:var(--acc);animation:p 1s infinite}.st-ok .dot{background:var(--ok)}.st-err .dot{background:var(--err)}
+@keyframes p{50%{opacity:.3}}
+.warnbox{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--warn);border-radius:9px;padding:7px 10px;font-size:13px}
+.errbox{margin-top:10px;background:color-mix(in srgb,var(--err) 11%,transparent);color:var(--err);border-radius:10px;padding:9px 12px;font-size:13.5px}
+.meta{margin-top:6px;color:var(--mut);font-size:12px}
+.plan-actions{display:flex;gap:8px;margin-top:10px;align-items:center}
+.composer-wrap{padding:6px 20px 18px}
+.composer{max-width:820px;margin:0 auto;background:var(--panel);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--sh);padding:10px 12px 8px}
+.composer:focus-within{border-color:var(--acc)}
+.composer textarea{width:100%;border:0;outline:0;resize:none;background:none;max-height:220px;padding:4px 2px;line-height:1.5}
+.comp-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--panel2);border-radius:9px;padding:2px}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:7px;color:var(--mut);font-weight:500}
+.seg button.on{background:var(--panel);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.sel,select,input[type=text],input[type=password],input[type=number],textarea.f{border:1px solid var(--bd);background:var(--panel);border-radius:8px;padding:6px 9px;outline:0}
+.sel{height:30px;padding:0 8px;font-size:13px}
+select:focus,input:focus,textarea.f:focus{border-color:var(--acc)}
+.tog{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);cursor:pointer;user-select:none}
+.send{width:34px;height:34px;border-radius:10px;border:0;background:var(--acc);color:var(--accfg);display:flex;align-items:center;justify-content:center}
+.send:hover{filter:brightness(1.1)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;backdrop-filter:blur(3px)}
+.modal[hidden],.drawer[hidden],[hidden]{display:none!important}
+.dlg{background:var(--panel);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--sh);width:min(760px,100%);max-height:88dvh;display:flex;flex-direction:column;overflow:hidden}
+.dlg.sm{width:min(480px,100%)}
+.dh{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--bd);font-weight:650;font-size:15px}
+.db{display:flex;min-height:0;flex:1}
+.tabs{width:170px;border-right:1px solid var(--bd);padding:10px;display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.tabs button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;color:var(--mut)}
+.tabs button.on{background:var(--accs);color:var(--acc);font-weight:600}
+.pane{flex:1;overflow:auto;padding:16px 20px 22px}
+.pane h3{margin:0 0 4px;font-size:14px}
+.pane .row{margin:0 0 16px}
+.pane label.l{display:block;font-weight:550;margin-bottom:4px}
+.pane .hint{color:var(--mut);font-size:12.5px;margin-top:4px}
+.pane input[type=text],.pane input[type=password],.pane input[type=number],.pane textarea.f,.pane select{width:100%}
+.pane textarea.f{min-height:110px;resize:vertical;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mrow{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+.list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.li{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:9px;padding:7px 10px;background:var(--bg)}
+.li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.switch{display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--bd);box-shadow:var(--sh);z-index:40;display:flex;flex-direction:column}
+.drawer .dh{justify-content:space-between}
+.dr-body{flex:1;overflow:auto;padding:14px 16px}
+.file{border:1px solid var(--bd);border-radius:10px;margin-bottom:10px;background:var(--bg);overflow:hidden}
+.file>summary{cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:8px;list-style:none}
+.file>summary::-webkit-details-marker{display:none}
+.file>summary .p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--mut)}
+.tag.add{color:var(--ok)}.tag.del{color:var(--err)}.tag.mod{color:var(--warn)}
+.diff{margin:0;font-size:12px;line-height:1.45;overflow:auto;max-height:320px;border-top:1px solid var(--bd);padding:6px 0;background:var(--code)}
+.diff div{padding:0 10px;white-space:pre}
+.diff .a{background:color-mix(in srgb,var(--ok) 16%,transparent)}.diff .d{background:color-mix(in srgb,var(--err) 16%,transparent)}.diff .g{color:var(--mut);text-align:center}
+.apply{border-top:1px solid var(--bd);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+#toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:90;align-items:center}
+.toast{background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;box-shadow:var(--sh)}
+@media(max-width:820px){.app{grid-template-columns:0 minmax(0,1fr)}#side{position:fixed;inset:0 auto 0 0;width:282px;z-index:30;box-shadow:var(--sh)}.app:not(.noside) #side{display:flex}.app.noside #side{display:none}.app:not(.noside)::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20}.sugg{grid-template-columns:1fr}.db{flex-direction:column}.tabs{width:auto;flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--bd)}.two{grid-template-columns:1fr}.mrow{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<aside>
-  <h2>Settings</h2>
-  <label for="key">OpenRouter API key</label>
-  <input type="password" id="key" placeholder="sk-or-v1-..." autocomplete="off">
-  <div class="row"><input type="checkbox" id="remember"><label for="remember" style="margin:0;font-size:13px;color:var(--fg)">Remember key on this device</label></div>
-  <label>Mode</label>
-  <div class="seg"><button id="mAuto" class="on" type="button">Auto</button><button id="mMan" type="button">Manual</button></div>
-  <div id="manWrap" style="display:none"><label for="spec">Specialist</label><select id="spec"></select></div>
-  <label for="tier">Model tier</label>
-  <select id="tier"><option value="paid">Paid (best models)</option><option value="free">Free only (free variant of each model)</option><option value="router">Free router (openrouter/free for all)</option></select>
-  <label>Active models</label>
-  <div class="models" id="models"></div>
-  <button class="btn" id="clear" type="button">Clear Chat</button>
+<div class="app" id="app">
+  <aside id="side">
+    <div class="brand"><span data-i="compass"></span>Agent Router</div>
+    <button class="btn primary wide" id="newChat"><span data-i="plus"></span>New chat</button>
+    <div class="sess-list" id="sessList"></div>
+    <div class="side-foot"><button class="btn ghost sm" id="exportLogs">Export logs</button></div>
+  </aside>
+  <main>
+    <header class="top">
+      <button class="ib" id="toggleSide" title="Toggle sidebar" data-i="sidebar"></button>
+      <button class="chip" id="wsBtn" title="Working directory"><span data-i="folder"></span><span class="t" id="wsLabel">Open workspace</span></button>
+      <div class="grow"></div>
+      <button class="ib" id="changesBtn" title="Staged changes"><span data-i="layers"></span><span class="badge" id="chgBadge" hidden>0</span></button>
+      <button class="ib" id="themeBtn" title="Toggle theme"></button>
+      <button class="ib" id="settingsBtn" title="Settings" data-i="gear"></button>
+      <button class="chip" id="acctBtn"><span class="t" id="acctLabel">Sign in</span></button>
+    </header>
+    <div class="chat" id="chat">
+      <div class="empty" id="empty">
+        <h1>What are we building?</h1>
+        <p>Chat routes each task to the best model. Agent mode works directly on a GitHub repo or local folder.</p>
+        <div class="sugg" id="sugg"></div>
+      </div>
+    </div>
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="Message the router. Use @research, @code, @reason, @plan, @review or @quick to pick a specialist."></textarea>
+        <div class="comp-row">
+          <div class="seg" id="modeSeg"><button data-m="chat">Chat</button><button data-m="agent">Agent</button></div>
+          <select class="sel" id="routeSel" title="Routing"></select>
+          <label class="tog" id="planTog" hidden><input type="checkbox" id="planFirst">Plan first</label>
+          <div class="grow"></div>
+          <span class="mut small" id="status"></span>
+          <button class="send" id="send" title="Send"></button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<aside class="drawer" id="changes" hidden>
+  <div class="dh"><span>Staged changes</span><button class="ib" id="closeChanges" data-i="x"></button></div>
+  <div class="dr-body" id="chgBody"></div>
+  <div class="apply" id="chgApply"></div>
 </aside>
-<main>
-  <header><h1>🧭 Multi-Agent AI Router</h1><p>Auto-routes across specialists via OpenRouter. Start a prompt with <code>@research</code>, <code>@code</code>, <code>@reason</code>, <code>@plan</code>, <code>@review</code> or <code>@quick</code> to force one.</p></header>
-  <div id="chat"></div>
-  <form id="form"><textarea id="input" rows="1" placeholder="Ask anything…"></textarea><button id="send">Send</button></form>
-</main>
+
+<div class="modal" id="mSettings" hidden>
+  <div class="dlg">
+    <div class="dh"><span class="grow">Settings</span><button class="ib" data-close="mSettings" data-i="x"></button></div>
+    <div class="db">
+      <nav class="tabs" id="setTabs">
+        <button data-t="general">General</button><button data-t="models">Models</button><button data-t="memory">Rules and memory</button><button data-t="github">GitHub</button><button data-t="mcp">Integrations</button><button data-t="account">Account</button>
+      </nav>
+      <div class="pane" id="setPane"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mWs" hidden>
+  <div class="dlg">
+    <div class="dh"><span class="grow">Working directory</span><button class="ib" data-close="mWs" data-i="x"></button></div>
+    <div class="pane" id="wsPane"></div>
+  </div>
+</div>
+
+<div class="modal" id="mApprove" hidden>
+  <div class="dlg sm">
+    <div class="dh" id="apTitle"></div>
+    <div class="pane"><pre class="mono small" id="apDetail" style="white-space:pre-wrap;margin:0 0 14px;max-height:240px;overflow:auto"></pre>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="apDeny">Deny</button><button class="btn primary" id="apAllow">Allow</button></div></div>
+  </div>
+</div>
+<div id="toasts"></div>
+<datalist id="modelList"></datalist>
 
 <script>
-const BASE_URL = "https://openrouter.ai/api/v1/chat/completions";
+'use strict';
+/* ============================== CONFIG ============================== */
+const OR_BASE = "https://openrouter.ai/api/v1";
 const FREE_MODEL = "openrouter/free";
-const MAX_STEPS = 4, HISTORY_TURNS = 12;
+const GOOGLE_CLIENT_ID = "449633625176-4plpfo2vtcejpivs7sk7ob5n90mgrj0c.apps.googleusercontent.com";
+const G_SCOPE = "openid email profile https://www.googleapis.com/auth/drive.appdata";
+const MAX_STEPS = 4, HIST_CHARS = 120000, AGENT_ITERS = 30, TOOL_OUT = 24000;
 
 const AGENTS = {
-  manager:  { label:"Manager / Router", model:"google/gemini-2.5-flash", free:["meta-llama/llama-3.3-70b-instruct:free","google/gemini-2.0-flash-exp:free"], strength:"" },
-  research: { label:"Researcher", model:"perplexity/sonar", free:["meta-llama/llama-3.3-70b-instruct:free"], strength:"live web search, fact-checking, docs lookup, current events, citations",
+  manager:  { label:"Manager", pick:/^google\/gemini-[\d.]+-flash$/, fallback:"google/gemini-2.5-flash", strength:"" },
+  research: { label:"Researcher", pick:/^perplexity\/sonar$/, fallback:"perplexity/sonar", maxTok:8000,
+    strength:"live web search, fact-checking, docs lookup, current events, citations",
     system:"You are a meticulous research specialist. Use live web search, cite sources with URLs, and separate facts from uncertainty." },
-  code:     { label:"Coder", model:"anthropic/claude-3.7-sonnet", free:["qwen/qwen3-coder:free","deepseek/deepseek-chat-v3-0324:free"], strength:"writing, refactoring and debugging code; software architecture",
-    system:"You are an expert software engineer. Write clean, complete, runnable code in fenced blocks. Be concise outside the code." },
-  reason:   { label:"Reasoner", model:"deepseek/deepseek-r1", free:["deepseek/deepseek-r1-0528:free","deepseek/deepseek-r1-distill-llama-70b:free"], strength:"math, logic puzzles, algorithms, step-by-step problem solving, calculations",
+  code:     { label:"Coder", pick:/^anthropic\/claude-[\w.-]*sonnet[\w.-]*$/, fallback:"anthropic/claude-3.7-sonnet", maxTok:16000,
+    strength:"writing, refactoring and debugging code; software architecture",
+    system:"You are an expert software engineer. Write complete, correct, runnable code in fenced blocks and never truncate files with placeholders. Be concise outside the code." },
+  reason:   { label:"Reasoner", pick:/^deepseek\/deepseek-r1(-0528)?$/, fallback:"deepseek/deepseek-r1", maxTok:12000,
+    strength:"math, logic puzzles, algorithms, step-by-step problem solving, calculations",
     system:"You are a rigorous reasoning specialist. Work step by step, verify your result, then state the final answer clearly." },
-  plan:     { label:"Planner / Writer", model:"google/gemini-2.5-pro", free:["google/gemini-2.0-flash-exp:free","meta-llama/llama-3.3-70b-instruct:free"], strength:"brainstorming, long-context synthesis, structured writing, project plans",
+  plan:     { label:"Planner", pick:/^google\/gemini-[\d.]+-pro$/, fallback:"google/gemini-2.5-pro", maxTok:12000,
+    strength:"brainstorming, long-context synthesis, structured writing, project plans",
     system:"You are a strategic planner and writer. Synthesize inputs into clear, well-structured plans and prose." },
-  review:   { label:"Reviewer", model:"anthropic/claude-3.7-sonnet", free:["deepseek/deepseek-chat-v3-0324:free","meta-llama/llama-3.3-70b-instruct:free"], strength:"critiquing and QA of another agent's output, finding bugs, security and logic flaws",
+  review:   { label:"Reviewer", pick:/^anthropic\/claude-[\w.-]*sonnet[\w.-]*$/, fallback:"anthropic/claude-3.7-sonnet", maxTok:12000,
+    strength:"critiquing and QA of another agent's output, finding bugs, security and logic flaws",
     system:"You are a skeptical reviewer. Critique the previous steps' output, list concrete problems, then give a corrected final version." },
-  quick:    { label:"Quick Answer", model:"google/gemini-2.5-flash", free:["google/gemma-3-27b-it:free","meta-llama/llama-3.3-70b-instruct:free"], strength:"simple questions, short answers, casual chat, quick rewrites",
+  quick:    { label:"Quick", pick:/^google\/gemini-[\d.]+-flash$/, fallback:"google/gemini-2.5-flash", maxTok:4000,
+    strength:"simple questions, short answers, casual chat, quick rewrites",
     system:"Answer directly and briefly." }
 };
 const SPECIALISTS = Object.keys(AGENTS).filter(k => k !== "manager");
 const TAG_RE = new RegExp("^\\s*@(" + SPECIALISTS.join("|") + ")\\b\\s*", "i");
+const SUGGESTIONS = [
+  { t:"Fix failing tests", d:"Run the test suite, find why auth tests fail, fix the bug and re-run until green.", m:"agent", p:"Run the test suite, find out why the authentication tests are failing, fix the underlying bug in the codebase, and re-run the tests until everything passes." },
+  { t:"Refactor across files", d:"Migrate axios calls to native fetch and update the types.", m:"agent", p:"Migrate all API calls in this project from axios to the native fetch API, update the TypeScript interfaces to match, and remove axios from package.json." },
+  { t:"Investigate git history", d:"Find the commit that introduced a bug and patch it.", m:"agent", p:"Check the git log for the last 10 commits, figure out which commit introduced the memory leak in the data parser, and revert or patch that specific logic." },
+  { t:"Generate missing tests", d:"Scan src/utils and add edge-case tests.", m:"agent", p:"Scan the src/utils/ folder, identify any functions missing unit tests, and create matching .test.ts files with edge-case coverage for each one." },
+  { t:"Research and build", d:"Look up current docs, then write the code.", m:"chat", p:"Research the current best practice for rate limiting in an Express API, then write a middleware that implements it." },
+  { t:"Plan a project", d:"Break a vague idea into a structured plan.", m:"chat", p:"@plan Help me plan a small habit-tracking web app: features, data model, and a build order." }
+];
 
+/* ============================== UTILS ============================== */
 const $ = id => document.getElementById(id);
-const state = { messages: [], mode: "Auto", busy: false };
-
-class AgentError extends Error {}
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const md = s => DOMPurify.sanitize(marked.parse(s));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let freeCatalog = null;
-async function loadFreeCatalog() {
-  if (freeCatalog) return freeCatalog;
-  try {
-    const d = await (await fetch("https://openrouter.ai/api/v1/models")).json();
-    freeCatalog = new Set(d.data.map(m => m.id).filter(id => id.endsWith(":free")));
-  } catch { freeCatalog = new Set(); }
-  return freeCatalog;
-}
-function resolveFree(agent) {
-  const cat = freeCatalog || new Set();
-  const cands = [AGENTS[agent].model + ":free", ...(AGENTS[agent].free || [])];
-  for (const c of cands) if (cat.has(c)) return c;
-  for (const c of cands) { const base = c.replace(/:free$/, ""); for (const id of cat) if (id.startsWith(base)) return id; }
-  return FREE_MODEL;
-}
-// tier: "paid" | "free" (free variant of each model) | "router" (openrouter/free for all)
-const modelFor = (a, tier) => tier === "router" ? FREE_MODEL : tier === "free" ? resolveFree(a) : AGENTS[a].model;
+const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
+const clip = (s, n) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n) + `\n...[truncated ${s.length - n} chars]` : s; };
+class AgentError extends Error {}
+const LS = { get:k => { try { return localStorage.getItem(k); } catch { return null; } }, set:(k,v) => { try { localStorage.setItem(k, v); } catch {} }, del:k => { try { localStorage.removeItem(k); } catch {} } };
+const ICONS = {
+  compass:'<circle cx="12" cy="12" r="10"/><path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', x:'<path d="M18 6L6 18M6 6l12 12"/>', check:'<path d="M20 6L9 17l-5-5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
+  sun:'<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>',
+  moon:'<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>',
+  folder:'<path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>',
+  trash:'<path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14"/>',
+  arrowup:'<path d="M12 19V5M5 12l7-7 7 7"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  chevron:'<path d="M9 18l6-6-6-6"/>', sidebar:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  layers:'<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>',
+  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>',
+  branch:'<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 01-9 9"/>',
+  undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/>'
+};
+const ico = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ""}</svg>`;
+function toast(t, ms = 2600) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; $("toasts").appendChild(d); setTimeout(() => d.remove(), ms); }
+function normPath(p) { p = String(p || "").replace(/\\/g, "/"); const out = []; for (const s of p.split("/")) { if (!s || s === ".") continue; if (s === "..") { out.pop(); continue; } out.push(s); } return out.join("/"); }
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; try { await fn(items[k], k); } catch {} } })); }
 
-function buildManagerSystem() {
-  const roster = SPECIALISTS.map(k => `- "${k}": ${AGENTS[k].strength}.`).join("\n");
-  return "You are the Manager of a multi-agent AI team. Pick the specialist whose strengths best match each part of the request, and order them as a pipeline when later steps need earlier outputs (e.g. research -> code -> review). " +
-    `Max ${MAX_STEPS} steps; use one step when enough. Each subtask must be self-contained.\nSpecialists:\n${roster}\n` +
-    'Respond with ONLY strict JSON, no fences:\n{"steps": [{"agent": "' + SPECIALISTS.join("|") + '", "subtask": "..."}], "reasoning": "..."}';
-}
-
-async function callLLM(key, model, messages, temperature = 0.4) {
-  let lastErr;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let resp;
-    try {
-      resp = await fetch(BASE_URL, {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json",
-                   "HTTP-Referer": location.origin, "X-Title": "Multi-Agent Router" },
-        body: JSON.stringify({ model, messages, temperature })
-      });
-    } catch (e) { throw new AgentError("Network error reaching OpenRouter: " + e.message); }
-
-    if (resp.status === 429) {
-      lastErr = resp;
-      if (attempt === 0) { await sleep(3000); continue; }
-      throw new AgentError(`Rate limit (HTTP 429) on \`${model}\`. Wait a moment, or enable Free-Tier Test Mode / switch models.`);
-    }
-    if (resp.status === 401) throw new AgentError("Invalid or missing OpenRouter API key (HTTP 401).");
-    if (!resp.ok) {
-      let detail = ""; try { detail = (await resp.json()).error?.message || ""; } catch {}
-      throw new AgentError(`OpenRouter error ${resp.status} on \`${model}\`: ${detail}`);
-    }
-    const data = await resp.json();
-    if (data.error) throw new AgentError(`OpenRouter error on \`${model}\`: ${data.error.message || JSON.stringify(data.error)}`);
-    const text = (data.choices?.[0]?.message?.content || "").trim();
-    if (!text) throw new AgentError(`Model \`${model}\` returned an empty response.`);
-    return { text, tokens: data.usage?.total_tokens || 0 };
-  }
-  throw new AgentError("Failed after retry: " + (lastErr?.status || "unknown"));
-}
-
-function parsePlanJSON(raw) {
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
-  try { return JSON.parse(cleaned); }
-  catch (e) {
-    const m = cleaned.match(/\{[\s\S]*\}/);
-    if (!m) throw e;
-    return JSON.parse(m[0]);
-  }
-}
-function validatePlan(plan) {
-  if (!Array.isArray(plan.steps) || !plan.steps.length) throw new Error("Plan has no steps.");
-  return plan.steps.slice(0, MAX_STEPS).map(s => {
-    const agent = String(s.agent || "").toLowerCase().trim(), subtask = String(s.subtask || "").trim();
-    if (!SPECIALISTS.includes(agent) || !subtask) throw new Error("Invalid step: " + JSON.stringify(s));
-    return { agent, subtask };
+DOMPurify.addHook("afterSanitizeAttributes", n => { if (n.tagName === "A") { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); } });
+function mdInto(el, text) {
+  const html = DOMPurify.sanitize(marked.parse(text || "", { gfm: true }));
+  if (el._h === html) return; el._h = html; el.innerHTML = html;
+  el.querySelectorAll("pre").forEach(pre => {
+    const code = pre.querySelector("code");
+    try { if (window.hljs && code) hljs.highlightElement(code); } catch {}
+    const b = document.createElement("button"); b.className = "copy"; b.title = "Copy"; b.innerHTML = ico("copy", 14);
+    b.onclick = () => { navigator.clipboard?.writeText(pre.innerText); toast("Copied"); }; pre.appendChild(b);
   });
 }
 
-async function route(key, prompt, history, free) {
-  const model = modelFor("manager", free);
-  const msgs = [{ role: "system", content: buildManagerSystem() }, ...history.slice(-6), { role: "user", content: prompt }];
-  const { text: raw, tokens } = await callLLM(key, model, msgs, 0.1);
+/* ============================== STORAGE ============================== */
+const idb = (() => {
+  let p;
+  const open = () => p ??= new Promise((res, rej) => { const r = indexedDB.open("agent-router", 1); r.onupgradeneeded = () => { const d = r.result; d.createObjectStore("sessions", { keyPath: "id" }); d.createObjectStore("kv"); d.createObjectStore("checkpoints", { keyPath: "id" }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = async (store, mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const rq = fn(t.objectStore(store)); t.oncomplete = () => res(rq?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  return { get:(s,k) => tx(s,"readonly",o => o.get(k)), put:(s,v,k) => tx(s,"readwrite",o => k === undefined ? o.put(v) : o.put(v,k)), del:(s,k) => tx(s,"readwrite",o => o.delete(k)), all:s => tx(s,"readonly",o => o.getAll()) };
+})();
+const kvGet = async (k, d) => { try { const v = await idb.get("kv", k); return v === undefined ? d : v; } catch { return d; } };
+const kvSet = (k, v) => idb.put("kv", v, k).catch(() => {});
+
+const DEF = { theme:"system", free:false, maxTokens:16000, models:{}, rules:"", autoTests:false, autoMcp:false, planFirst:false, mode:"chat", route:"auto", mcp:[], lastWs:null, sideOpen:true, _ts:0 };
+let S = { ...DEF, ...(() => { try { return JSON.parse(LS.get("ar_settings") || "{}"); } catch { return {}; } })() };
+const saveS = (sync = true) => { LS.set("ar_settings", JSON.stringify(S)); if (sync) { S._ts = Date.now(); touchSync(); } };
+const getKey = () => LS.get("ar_key") || "";
+
+/* ============================== MODEL CATALOG ============================== */
+let catalog = new Map();
+async function loadCatalog() {
   try {
-    const plan = parsePlanJSON(raw);
-    return { steps: validatePlan(plan), reasoning: String(plan.reasoning || ""), tokens, model, warn: null };
-  } catch (e) {
-    return { steps: [{ agent: "plan", subtask: prompt }], reasoning: "Fallback: router output could not be parsed.", tokens, model,
-      warn: `Router returned invalid JSON/plan (${e.message}). Falling back to the Planner agent. Raw output: ${raw.slice(0, 300)}` };
+    const c = await kvGet("catalog", null);
+    let list = c && Date.now() - c.t < 12 * 3600e3 ? c.list : null;
+    if (!list) { const d = await (await fetch(OR_BASE + "/models")).json(); list = d.data.map(m => ({ id:m.id, created:m.created || 0, context_length:m.context_length, top_provider:m.top_provider })); kvSet("catalog", { t:Date.now(), list }); }
+    catalog = new Map(list.map(m => [m.id, m]));
+  } catch { /* offline: fallbacks are used */ }
+  $("modelList").innerHTML = [...catalog.keys()].sort().map(i => `<option value="${esc(i)}">`).join("");
+  if (!$("mSettings").hidden) renderSettings();
+}
+function pickLatest(re) { let best = null; for (const m of catalog.values()) { if (m.id.includes(":") || !re.test(m.id)) continue; if (!best || m.created > best.created) best = m; } return best?.id || null; }
+function autoModel(a) { return pickLatest(AGENTS[a].pick) || AGENTS[a].fallback; }
+function resolveModel(a) { if (S.free) return FREE_MODEL; return (S.models[a] || "").trim() || autoModel(a); }
+function clampTokens(model, want) { const m = catalog.get(model); const cap = m?.top_provider?.max_completion_tokens ?? (m?.context_length ? Math.floor(m.context_length / 2) : null); return cap ? Math.min(want, cap) : want; }
+
+/* ============================== OPENROUTER ============================== */
+async function httpError(resp, model) {
+  let msg = ""; try { msg = (await resp.json()).error?.message || ""; } catch {}
+  if (resp.status === 401) return new AgentError("OpenRouter rejected the API key (401). Check it in Settings > General.");
+  if (resp.status === 402) return new AgentError("OpenRouter says you are out of credits (402). Add credits or switch to Free mode.");
+  if (resp.status === 429) return new AgentError(`Rate limited (429) on ${model}. Wait a moment, switch models, or use Free mode.`);
+  return new AgentError(`OpenRouter error ${resp.status} on ${model}: ${msg || resp.statusText}`);
+}
+async function readStream(resp, onDelta) {
+  const reader = resp.body.getReader(), dec = new TextDecoder();
+  let buf = "", content = "", usage = null, finish = null; const tcs = [];
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      const d = line.slice(5).trim(); if (d === "[DONE]") continue;
+      let j; try { j = JSON.parse(d); } catch { continue; }
+      if (j.error) throw new AgentError(j.error.message || JSON.stringify(j.error));
+      if (j.usage) usage = j.usage;
+      const ch = j.choices?.[0]; if (!ch) continue;
+      const dl = ch.delta || {};
+      if (dl.content) { content += dl.content; onDelta?.(content); }
+      for (const tc of dl.tool_calls || []) {
+        const t = tcs[tc.index ?? 0] ??= { id:"", type:"function", function:{ name:"", arguments:"" } };
+        if (tc.id) t.id = tc.id;
+        if (tc.function?.name && !t.function.name) t.function.name = tc.function.name;
+        if (tc.function?.arguments) t.function.arguments += tc.function.arguments;
+      }
+      if (ch.finish_reason) finish = ch.finish_reason;
+    }
+  }
+  return { content, tool_calls: tcs.filter(Boolean).map(t => ({ ...t, id: t.id || "call_" + uid() })), usage, finish };
+}
+async function orChat({ model, messages, tools, maxTokens, temperature = 0.3, signal, onDelta }) {
+  const key = getKey(); if (!key) throw new AgentError("Add your OpenRouter API key in Settings > General.");
+  const body = { model, messages, stream:true, temperature };
+  if (tools?.length) { body.tools = tools; body.tool_choice = "auto"; }
+  if (maxTokens && model !== FREE_MODEL) body.max_tokens = clampTokens(model, maxTokens);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let resp;
+    try { resp = await fetch(OR_BASE + "/chat/completions", { method:"POST", signal, headers:{ Authorization:"Bearer " + key, "Content-Type":"application/json", "HTTP-Referer":location.origin, "X-Title":"Agent Router" }, body:JSON.stringify(body) }); }
+    catch (e) { if (e.name === "AbortError") throw e; throw new AgentError("Network error reaching OpenRouter: " + e.message); }
+    if (resp.status === 429 && attempt < 2) { await sleep(2500 * (attempt + 1)); continue; }
+    if (!resp.ok) throw await httpError(resp, model);
+    const r = await readStream(resp, onDelta);
+    if (!r.content.trim() && !r.tool_calls.length) { if (attempt < 2) { await sleep(800); continue; } throw new AgentError(`Model ${model} returned an empty response.`); }
+    return r;
   }
 }
 
-function buildStepMessages(agent, original, subtask, prior, history) {
+/* ============================== WORKSPACES ============================== */
+async function gh(path, { method = "GET", body, raw = false, signal } = {}) {
+  const tok = LS.get("ar_gh") || "";
+  const h = { Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version":"2022-11-28" };
+  if (tok) h.Authorization = "Bearer " + tok; if (body) h["Content-Type"] = "application/json";
+  const r = await fetch(path.startsWith("http") ? path : "https://api.github.com" + path, { method, headers:h, body: body ? JSON.stringify(body) : undefined, signal });
+  if (!r.ok) {
+    let m = ""; try { m = (await r.json()).message; } catch {}
+    if (r.status === 401) throw new AgentError("GitHub token is invalid or expired. Update it in Settings > GitHub.");
+    if (r.status === 403 && /rate limit/i.test(m || "")) throw new AgentError("GitHub rate limit reached. Add a token in Settings > GitHub or wait.");
+    throw new AgentError(`GitHub ${r.status}: ${m || r.statusText}`);
+  }
+  if (r.status === 204) return null;
+  return raw ? r.text() : r.json();
+}
+class GHWorkspace {
+  constructor(owner, repo, branch) { this.type = "github"; this.owner = owner; this.repo = repo; this.branch = branch; }
+  get key() { return `gh:${this.owner}/${this.repo}@${this.branch}`; }
+  get label() { return `${this.owner}/${this.repo}`; }
+  async listPaths() {
+    const base = `/repos/${this.owner}/${this.repo}`;
+    const ref = await gh(`${base}/git/ref/heads/${this.branch}`); this.commitSha = ref.object.sha;
+    const c = await gh(`${base}/git/commits/${this.commitSha}`); this.treeSha = c.tree.sha;
+    const t = await gh(`${base}/git/trees/${this.treeSha}?recursive=1`);
+    this.truncated = !!t.truncated; const m = new Map();
+    for (const e of t.tree) if (e.type === "blob") m.set(e.path, { mode:e.mode, sha:e.sha, size:e.size });
+    return m;
+  }
+  readText(p) { return gh(`/repos/${this.owner}/${this.repo}/contents/${encPath(p)}?ref=${this.commitSha}`, { raw:true }); }
+}
+class LocalWorkspace {
+  constructor(handle) { this.type = "local"; this.handle = handle; }
+  get key() { return "local:" + this.handle.name; }
+  get label() { return this.handle.name; }
+  async listPaths() {
+    const m = new Map(), SKIP = new Set([".git","node_modules","dist","build",".next","target","venv",".venv","__pycache__",".cache","coverage",".idea",".vscode","Pods",".DS_Store"]);
+    const walk = async (dir, pre) => { for await (const [name, h] of dir.entries()) { if (SKIP.has(name)) continue; if (h.kind === "directory") { if (m.size < 8000) await walk(h, pre + name + "/"); } else m.set(pre + name, {}); } };
+    await walk(this.handle, ""); return m;
+  }
+  async dirFor(p, create) { const parts = p.split("/"), name = parts.pop(); let d = this.handle; for (const s of parts) d = await d.getDirectoryHandle(s, { create }); return [d, name]; }
+  async readText(p) { const [d, n] = await this.dirFor(p, false); const f = await (await d.getFileHandle(n)).getFile(); if (f.size > 1.5e6) throw new Error("File too large (" + f.size + " bytes)"); return f.text(); }
+  async writeText(p, c) { const [d, n] = await this.dirFor(p, true); const w = await (await d.getFileHandle(n, { create:true })).createWritable(); await w.write(c); await w.close(); }
+  async remove(p) { const [d, n] = await this.dirFor(p, false); await d.removeEntry(n); }
+}
+
+const BIN_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tar|woff2?|ttf|otf|mp[34]|mov|wasm|so|dll|exe|bin|map|min\.js|min\.css|lock)$/i;
+const SRC_EXT = /\.(js|jsx|ts|tsx|mjs|cjs|py|go|rs|java|kt|rb|php|c|h|cpp|hpp|cs|swift|vue|svelte|html|css|scss|json|md|ya?ml|toml|sh|sql)$/i;
+const RULE_FILES = ["CLAUDE.md", "AGENTS.md", ".cursorrules", ".claude/CLAUDE.md", ".github/copilot-instructions.md"];
+
+const W = {
+  ws:null, paths:new Map(), overlay:new Map(), cache:new Map(), index:null, indexing:null, rules:"",
+  exists(p) { return this.overlay.has(p) ? this.overlay.get(p) !== null : this.paths.has(p); },
+  allPaths() { const s = new Set(this.paths.keys()); for (const [p, v] of this.overlay) v === null ? s.delete(p) : s.add(p); return [...s].sort(); },
+  async read(p) {
+    p = normPath(p);
+    if (this.overlay.has(p)) { const v = this.overlay.get(p); if (v === null) throw new Error("File was deleted in this session: " + p); return v; }
+    if (this.cache.has(p)) return this.cache.get(p);
+    if (!this.paths.has(p)) { const b = p.split("/").pop(); const sim = [...this.paths.keys()].filter(x => x.split("/").pop() === b).slice(0, 5); throw new Error("File not found: " + p + (sim.length ? ". Similar: " + sim.join(", ") : "")); }
+    if (BIN_EXT.test(p)) throw new Error("Binary file, cannot read: " + p);
+    const t = await this.ws.readText(p); this.cache.set(p, t); return t;
+  },
+  async stage(p, content) {
+    p = normPath(p); if (!p) throw new Error("Invalid path");
+    if (this.paths.has(p) && !this.cache.has(p) && !BIN_EXT.test(p)) await this.read(p).catch(() => {});
+    if (content === null && !this.paths.has(p)) this.overlay.delete(p);
+    else if (content !== null && this.paths.has(p) && this.cache.get(p) === content) this.overlay.delete(p);
+    else this.overlay.set(p, content);
+    this.index = null; this.indexing = null; this.saveOverlay(); renderChanges();
+  },
+  saveOverlay: debounce(function () { if (W.ws) kvSet("overlay:" + W.ws.key, [...W.overlay]); }, 300),
+  async open(ws) {
+    const paths = await ws.listPaths();
+    this.ws = ws; this.paths = paths; this.cache = new Map(); this.index = null; this.indexing = null;
+    this.overlay = new Map(await kvGet("overlay:" + ws.key, []));
+    this.rules = "";
+    const found = RULE_FILES.filter(f => paths.has(f));
+    for (const f of found) { try { this.rules += `\n## ${f}\n` + clip(await this.read(f), 8000); } catch {} }
+    updateWsUI(); renderChanges();
+    if (ws.truncated) toast("Repository is very large: file listing was truncated by GitHub.");
+  },
+  close() { this.ws = null; this.paths = new Map(); this.overlay = new Map(); this.cache = new Map(); this.index = null; this.indexing = null; this.rules = ""; updateWsUI(); renderChanges(); }
+};
+
+/* ---- repo index (symbols + import graph) ---- */
+function resolveImport(from, spec, set) {
+  const dir = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
+  const tryList = base => { for (const c of [base, ...["js","jsx","ts","tsx","mjs","cjs","vue","svelte","py"].map(e => base + "." + e), ...["js","jsx","ts","tsx","py"].map(e => base + "/index." + e), base + "/__init__.py"]) if (set.has(c)) return c; return null; };
+  if (from.endsWith(".py")) {
+    let m = spec.match(/^(\.+)(.*)$/);
+    if (m) { let d = dir; for (let i = 1; i < m[1].length; i++) d = d.includes("/") ? d.slice(0, d.lastIndexOf("/")) : ""; return tryList(normPath(d + "/" + m[2].replace(/\./g, "/"))); }
+    const rel = spec.replace(/\./g, "/"); return tryList(rel) || tryList("src/" + rel);
+  }
+  if (!spec.startsWith(".")) return null;
+  return tryList(normPath(dir + "/" + spec));
+}
+function parseFile(p, text) {
+  const syms = new Set(), imps = new Set();
+  if (/\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte)$/.test(p)) {
+    for (const m of text.matchAll(/(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\*?|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g)) syms.add(m[1]);
+    for (const m of text.matchAll(/(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g)) syms.add(m[1]);
+    for (const m of text.matchAll(/(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|require\(\s*['"]([^'"]+)['"]\s*\)|import\(\s*['"]([^'"]+)['"]\s*\)/g)) imps.add(m[1] || m[2] || m[3] || m[4]);
+  } else if (p.endsWith(".py")) {
+    for (const m of text.matchAll(/^(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)/gm)) syms.add(m[1]);
+    for (const m of text.matchAll(/^\s*from\s+([.\w]+)\s+import/gm)) imps.add(m[1]);
+    for (const m of text.matchAll(/^\s*import\s+([\w.]+)/gm)) imps.add(m[1]);
+  } else if (/\.(go|rs|java|kt|rb|php|cs|swift|c|h|cpp|hpp)$/.test(p)) {
+    for (const m of text.matchAll(/^\s*(?:pub\s+)?(?:public\s+|private\s+|static\s+)*(?:func|fn|def|class|struct|interface|trait|enum)\s+([A-Za-z_]\w*)/gm)) syms.add(m[1]);
+  }
+  return { syms:[...syms].slice(0, 40), imps:[...imps] };
+}
+async function ensureIndex() {
+  if (W.index) return W.index;
+  W.indexing ??= (async () => {
+    const all = W.allPaths(), set = new Set(all);
+    const files = all.filter(p => SRC_EXT.test(p) && !BIN_EXT.test(p) && !/package-lock\.json$/.test(p)).slice(0, 450);
+    let n = 0; if (files.some(f => !W.cache.has(f) && !W.overlay.has(f))) toast("Indexing repository...");
+    const texts = new Map();
+    await pool(files, 8, async f => { const t = await W.read(f); if (t.length < 250000) texts.set(f, t); n++; });
+    const idx = { files:[...texts.keys()], syms:new Map(), imps:new Map(), deps:new Map() };
+    for (const [f, t] of texts) {
+      const { syms, imps } = parseFile(f, t); idx.syms.set(f, syms);
+      const res = imps.map(s => resolveImport(f, s, set)).filter(Boolean); idx.imps.set(f, res);
+      for (const r of res) (idx.deps.get(r) ?? idx.deps.set(r, new Set()).get(r)).add(f);
+    }
+    W.index = idx; return idx;
+  })();
+  return W.indexing;
+}
+
+/* ---- diff ---- */
+function diffOps(a, b) {
+  const A = a.split("\n"), B = b.split("\n"); let s = 0;
+  while (s < A.length && s < B.length && A[s] === B[s]) s++;
+  let ea = A.length, eb = B.length; while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) { ea--; eb--; }
+  const ops = []; for (let i = 0; i < s; i++) ops.push([" ", A[i]]);
+  const n = ea - s, m = eb - s;
+  if (n * m > 3e6) { for (let i = s; i < ea; i++) ops.push(["-", A[i]]); for (let j = s; j < eb; j++) ops.push(["+", B[j]]); }
+  else {
+    const w = m + 1, L = new Uint32Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * w + j] = A[s + i] === B[s + j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    let i = 0, j = 0;
+    while (i < n && j < m) { if (A[s + i] === B[s + j]) { ops.push([" ", A[s + i]]); i++; j++; } else if (L[(i + 1) * w + j] >= L[i * w + j + 1]) ops.push(["-", A[s + i++]]); else ops.push(["+", B[s + j++]]); }
+    while (i < n) ops.push(["-", A[s + i++]]); while (j < m) ops.push(["+", B[s + j++]]);
+  }
+  for (let i = ea; i < A.length; i++) ops.push([" ", A[i]]);
+  return ops;
+}
+function diffHTML(ops) {
+  const keep = new Array(ops.length).fill(false);
+  ops.forEach((o, i) => { if (o[0] !== " ") for (let k = Math.max(0, i - 3); k <= Math.min(ops.length - 1, i + 3); k++) keep[k] = true; });
+  let h = "", gap = false;
+  ops.forEach((o, i) => { if (!keep[i]) { gap = true; return; } if (gap && h) h += `<div class="g">...</div>`; gap = false; h += `<div class="${o[0] === "+" ? "a" : o[0] === "-" ? "d" : ""}">${esc(o[0] + " " + o[1])}</div>`; });
+  return h || `<div class="g">No changes</div>`;
+}
+function changeList() {
+  const out = [];
+  for (const [p, v] of W.overlay) {
+    const existed = W.paths.has(p), orig = existed ? (W.cache.get(p) ?? "") : null;
+    const status = v === null ? "deleted" : existed ? "modified" : "added";
+    const ops = status === "added" ? v.split("\n").map(l => ["+", l]) : status === "deleted" ? (orig ?? "").split("\n").map(l => ["-", l]) : diffOps(orig ?? "", v);
+    out.push({ path:p, status, orig, content:v, ops, add:ops.filter(o => o[0] === "+").length, del:ops.filter(o => o[0] === "-").length });
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/* ---- apply / checkpoints ---- */
+async function ghCommit({ message, newBranch, openPR }) {
+  const ws = W.ws, base = `/repos/${ws.owner}/${ws.repo}`, changes = changeList();
+  const head = await gh(`${base}/git/ref/heads/${ws.branch}`); const parent = head.object.sha;
+  const pc = await gh(`${base}/git/commits/${parent}`);
+  const tree = [];
+  await pool(changes, 6, async c => {
+    if (c.status === "deleted") tree.push({ path:c.path, mode:"100644", type:"blob", sha:null });
+    else { const b = await gh(`${base}/git/blobs`, { method:"POST", body:{ content:c.content, encoding:"utf-8" } }); tree.push({ path:c.path, mode:W.paths.get(c.path)?.mode || "100644", type:"blob", sha:b.sha }); }
+  });
+  if (tree.length !== changes.length) throw new AgentError("Failed to upload some files to GitHub.");
+  const t = await gh(`${base}/git/trees`, { method:"POST", body:{ base_tree:pc.tree.sha, tree } });
+  const c = await gh(`${base}/git/commits`, { method:"POST", body:{ message, tree:t.sha, parents:[parent] } });
+  const target = newBranch || ws.branch;
+  if (newBranch) await gh(`${base}/git/refs`, { method:"POST", body:{ ref:"refs/heads/" + newBranch, sha:c.sha } });
+  else await gh(`${base}/git/refs/heads/${ws.branch}`, { method:"PATCH", body:{ sha:c.sha } });
+  let prUrl = null;
+  if (newBranch && openPR) { const pr = await gh(`${base}/pulls`, { method:"POST", body:{ title:message.split("\n")[0], head:newBranch, base:ws.branch, body:"Changes made with Agent Router." } }); prUrl = pr.html_url; }
+  const prevBranch = ws.branch;
+  const nws = new GHWorkspace(ws.owner, ws.repo, target);
+  W.overlay = new Map(); await kvSet("overlay:" + ws.key, []);
+  await W.open(nws); S.lastWs = { t:"gh", owner:ws.owner, repo:ws.repo, branch:target }; saveS(false);
+  return { sha:c.sha, branch:target, prUrl, base:prevBranch };
+}
+async function localApply(label) {
+  const ws = W.ws; const perm = await ws.handle.requestPermission?.({ mode:"readwrite" }); if (perm && perm !== "granted") throw new AgentError("Write permission to the folder was denied.");
+  const changes = changeList();
+  const cp = { id:uid(), time:Date.now(), ws:ws.key, label:label || `${changes.length} file(s)`, files:changes.map(c => ({ path:c.path, before:c.orig })) };
+  await idb.put("checkpoints", cp);
+  for (const c of changes) {
+    if (c.status === "deleted") { await ws.remove(c.path); W.paths.delete(c.path); W.cache.delete(c.path); }
+    else { await ws.writeText(c.path, c.content); W.paths.set(c.path, {}); W.cache.set(c.path, c.content); }
+  }
+  W.overlay = new Map(); W.index = null; W.indexing = null; W.saveOverlay(); return cp;
+}
+async function restoreCheckpoint(id) {
+  const cp = await idb.get("checkpoints", id); if (!cp || !W.ws || W.ws.key !== cp.ws) return toast("Open the matching folder first");
+  const perm = await W.ws.handle.requestPermission?.({ mode:"readwrite" }); if (perm && perm !== "granted") return toast("Permission denied");
+  for (const f of cp.files) {
+    if (f.before === null) { try { await W.ws.remove(f.path); } catch {} W.paths.delete(f.path); W.cache.delete(f.path); }
+    else { await W.ws.writeText(f.path, f.before); W.paths.set(f.path, {}); W.cache.set(f.path, f.before); }
+  }
+  await idb.del("checkpoints", id); W.index = null; W.indexing = null; toast("Checkpoint restored"); renderChanges();
+}
+
+/* ============================== MEMORY / RULES ============================== */
+let MEM = [];
+const TOMBS = {};
+async function loadMem() { MEM = await kvGet("memory", []); Object.assign(TOMBS, await kvGet("tombs", {})); }
+const saveMem = () => { kvSet("memory", MEM); touchSync(); };
+function addMemory(text) { text = String(text || "").trim().slice(0, 500); if (!text || MEM.some(m => m.text === text)) return false; MEM.push({ id:uid(), text, t:Date.now() }); saveMem(); return true; }
+function delMemory(id) { MEM = MEM.filter(m => m.id !== id); TOMBS["m:" + id] = Date.now(); kvSet("tombs", TOMBS); saveMem(); }
+function contextBlock() {
+  let t = "";
+  if (S.rules.trim()) t += `\n# User rules\n${S.rules.trim()}\n`;
+  if (W.rules.trim()) t += `\n# Project rules from the workspace\n${W.rules.trim()}\n`;
+  if (MEM.length) t += `\n# Long-term memory\n${MEM.slice(-40).map(m => "- " + m.text).join("\n")}\n`;
+  return t;
+}
+
+/* ============================== MCP (HTTP) ============================== */
+const mcpState = new Map();
+async function mcpRpc(srv, method, params, id) {
+  const headers = { "Content-Type":"application/json", Accept:"application/json, text/event-stream", ...(srv.headers || {}) };
+  if (srv.session) headers["Mcp-Session-Id"] = srv.session;
+  const body = { jsonrpc:"2.0", method, params }; if (id != null) body.id = id;
+  const r = await fetch(srv.url, { method:"POST", headers, body:JSON.stringify(body) });
+  const sid = r.headers.get("Mcp-Session-Id"); if (sid) srv.session = sid;
+  if (id == null) return null;
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const txt = await r.text(); let j = null;
+  if ((r.headers.get("content-type") || "").includes("text/event-stream")) { for (const line of txt.split("\n")) if (line.startsWith("data:")) { try { const o = JSON.parse(line.slice(5)); if (o.id === id) { j = o; break; } } catch {} } }
+  else j = JSON.parse(txt);
+  if (!j) throw new Error("No response"); if (j.error) throw new Error(j.error.message); return j.result;
+}
+async function mcpConnect(cfg) {
+  const srv = { url:cfg.url, headers:cfg.auth ? { Authorization:cfg.auth } : {}, session:null, tools:[], name:cfg.name };
+  await mcpRpc(srv, "initialize", { protocolVersion:"2025-03-26", capabilities:{}, clientInfo:{ name:"agent-router", version:"1" } }, 1);
+  await mcpRpc(srv, "notifications/initialized", {});
+  srv.tools = (await mcpRpc(srv, "tools/list", {}, 2)).tools || []; return srv;
+}
+async function mcpTools(trace) {
+  const out = [];
+  for (const cfg of S.mcp) {
+    try { let srv = mcpState.get(cfg.url); if (!srv) { srv = await mcpConnect(cfg); mcpState.set(cfg.url, srv); }
+      for (const t of srv.tools) out.push({ name:("mcp_" + cfg.name.replace(/\W+/g, "_") + "_" + t.name).slice(0, 64), srv, tool:t }); }
+    catch (e) { trace?.push({ type:"warn", text:`MCP server ${cfg.name} unavailable: ${e.message} (it must allow browser requests/CORS)` }); }
+  }
+  return out;
+}
+
+/* ============================== AGENT TOOLS ============================== */
+const T = {};
+const def = (name, desc, props, req, run, opts = {}) => { T[name] = { spec:{ type:"function", function:{ name, description:desc, parameters:{ type:"object", properties:props, required:req } } }, run, ...opts }; };
+const needWs = () => { if (!W.ws) throw new Error("No workspace is open."); };
+
+def("list_files", "List files in the workspace, optionally under a folder prefix.", { path:{ type:"string", description:"Folder prefix" }, limit:{ type:"integer" } }, [], async a => {
+  needWs(); const pre = normPath(a.path || ""); let l = W.allPaths().filter(p => !pre || p === pre || p.startsWith(pre + "/")); const lim = a.limit || 400;
+  return `${l.length} files\n` + l.slice(0, lim).join("\n") + (l.length > lim ? `\n...${l.length - lim} more` : "");
+});
+def("read_file", "Read a text file. Optionally a 1-based inclusive line range.", { path:{ type:"string" }, start_line:{ type:"integer" }, end_line:{ type:"integer" } }, ["path"], async a => {
+  needWs(); let t = await W.read(a.path);
+  if (a.start_line || a.end_line) { const L = t.split("\n"), s = Math.max(1, a.start_line || 1), e = Math.min(L.length, a.end_line || L.length); return `[lines ${s}-${e} of ${L.length}]\n` + L.slice(s - 1, e).join("\n"); }
+  return clip(t, 80000);
+});
+def("search", "Search file contents across the repository (literal text, or regex when regex is true).", { query:{ type:"string" }, regex:{ type:"boolean" }, path:{ type:"string", description:"Folder prefix" } }, ["query"], async a => {
+  needWs(); const idx = await ensureIndex(); const pre = normPath(a.path || "");
+  let re; try { re = new RegExp(a.regex ? a.query : a.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"); } catch (e) { return "Invalid regex: " + e.message; }
+  const hits = [];
+  for (const f of idx.files) { if (pre && !f.startsWith(pre)) continue; const t = await W.read(f); const L = t.split("\n"); for (let i = 0; i < L.length && hits.length < 120; i++) if (re.test(L[i])) hits.push(`${f}:${i + 1}: ${L[i].trim().slice(0, 200)}`); if (hits.length >= 120) break; }
+  return hits.length ? hits.join("\n") : "No matches.";
+});
+def("repo_map", "Compact map of the repository: each source file with its declared symbols and the files it imports.", {}, [], async () => {
+  needWs(); const idx = await ensureIndex();
+  return clip(idx.files.map(f => `${f}${idx.syms.get(f)?.length ? " | defs: " + idx.syms.get(f).slice(0, 14).join(", ") : ""}${idx.imps.get(f)?.length ? " | imports: " + idx.imps.get(f).join(", ") : ""}`).join("\n"), TOOL_OUT);
+});
+def("dependents", "List files that import the given file (what could break if it changes).", { path:{ type:"string" } }, ["path"], async a => {
+  needWs(); const idx = await ensureIndex(); const d = idx.deps.get(normPath(a.path)); return d?.size ? [...d].sort().join("\n") : "No importers found in the index.";
+});
+def("find_references", "Find where a symbol is defined and used across the repository.", { symbol:{ type:"string" } }, ["symbol"], async a => {
+  needWs(); const idx = await ensureIndex(); const re = new RegExp("\\b" + a.symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b"); const defs = [], uses = [];
+  for (const f of idx.files) { const isDef = idx.syms.get(f)?.includes(a.symbol); const L = (await W.read(f)).split("\n"); L.forEach((l, i) => { if (re.test(l) && uses.length < 100) uses.push(`${f}:${i + 1}: ${l.trim().slice(0, 160)}`); }); if (isDef) defs.push(f); }
+  return `Defined in: ${defs.join(", ") || "not found"}\nReferences:\n${uses.join("\n") || "none"}`;
+});
+def("write_file", "Create or fully overwrite a file. The change is staged for the user to review. Provide the complete file content.", { path:{ type:"string" }, content:{ type:"string" } }, ["path", "content"], async a => {
+  needWs(); if (BIN_EXT.test(a.path)) throw new Error("Refusing to write a binary path."); const existed = W.exists(normPath(a.path));
+  await W.stage(a.path, String(a.content)); return `Staged ${existed ? "overwrite" : "new file"}: ${normPath(a.path)} (${String(a.content).split("\n").length} lines)`;
+}, { write:true });
+def("edit_file", "Replace an exact snippet in a file. old_text must match exactly once unless replace_all is true. Prefer this over rewriting whole files.", { path:{ type:"string" }, old_text:{ type:"string" }, new_text:{ type:"string" }, replace_all:{ type:"boolean" } }, ["path", "old_text", "new_text"], async a => {
+  needWs(); const t = await W.read(a.path); let o = a.old_text, n = a.new_text;
+  if (!t.includes(o) && t.includes("\r\n")) { o = o.replace(/\r?\n/g, "\r\n"); n = n.replace(/\r?\n/g, "\r\n"); }
+  const cnt = o ? t.split(o).length - 1 : 0;
+  if (cnt === 0) return "old_text was not found. Re-read the file and copy the snippet exactly, including whitespace.";
+  if (cnt > 1 && !a.replace_all) return `old_text matches ${cnt} places. Add surrounding context to make it unique, or set replace_all.`;
+  await W.stage(a.path, a.replace_all ? t.split(o).join(n) : t.replace(o, () => n)); return `Edited ${normPath(a.path)} (${cnt} replacement${cnt > 1 ? "s" : ""}).`;
+}, { write:true });
+def("delete_file", "Stage a file deletion.", { path:{ type:"string" } }, ["path"], async a => { needWs(); await W.read(a.path); await W.stage(a.path, null); return "Staged deletion: " + normPath(a.path); }, { write:true });
+def("git_log", "Recent commits (GitHub workspaces only), optionally for one path.", { path:{ type:"string" }, n:{ type:"integer" } }, [], async a => {
+  needWs(); if (W.ws.type !== "github") throw new Error("Git history is only available for GitHub workspaces.");
+  const l = await gh(`/repos/${W.ws.owner}/${W.ws.repo}/commits?sha=${W.ws.commitSha}&per_page=${Math.min(a.n || 10, 50)}${a.path ? "&path=" + encodeURIComponent(normPath(a.path)) : ""}`);
+  return l.map(c => `${c.sha.slice(0, 8)} ${c.commit.author.date.slice(0, 10)} ${c.commit.author.name}: ${c.commit.message.split("\n")[0]}`).join("\n");
+});
+def("git_show", "Show a commit's message and per-file patches (GitHub workspaces only).", { sha:{ type:"string" } }, ["sha"], async a => {
+  needWs(); if (W.ws.type !== "github") throw new Error("Git history is only available for GitHub workspaces.");
+  const c = await gh(`/repos/${W.ws.owner}/${W.ws.repo}/commits/${a.sha}`);
+  return clip(`${c.sha}\n${c.commit.message}\n\n` + (c.files || []).map(f => `--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${clip(f.patch || "", 4000)}`).join("\n\n"), TOOL_OUT);
+});
+def("github_pr", "List open pull requests, or read one PR with its review comments (GitHub workspaces only).", { number:{ type:"integer" } }, [], async a => {
+  needWs(); if (W.ws.type !== "github") throw new Error("Only available for GitHub workspaces."); const b = `/repos/${W.ws.owner}/${W.ws.repo}`;
+  if (!a.number) return (await gh(`${b}/pulls?state=open&per_page=20`)).map(p => `#${p.number} ${p.title} (${p.head.ref})`).join("\n") || "No open PRs.";
+  const [pr, rc, ic] = await Promise.all([gh(`${b}/pulls/${a.number}`), gh(`${b}/pulls/${a.number}/comments`), gh(`${b}/issues/${a.number}/comments`)]);
+  return clip(`#${pr.number} ${pr.title}\n${pr.body || ""}\n\nReview comments:\n` + rc.map(c => `${c.path}:${c.line || ""} @${c.user.login}: ${c.body}`).join("\n") + "\n\nDiscussion:\n" + ic.map(c => `@${c.user.login}: ${c.body}`).join("\n"), TOOL_OUT);
+});
+def("run_tests", "Commit staged changes to an agent branch, run a GitHub Actions workflow there, wait, and return the results and failure details. Requires a workflow with a workflow_dispatch trigger. Needs user approval.", { workflow:{ type:"string", description:"Workflow file name or name; defaults to the first test/CI workflow" } }, [], async (a, ctx) => {
+  needWs(); if (W.ws.type !== "github") throw new Error("run_tests only works for GitHub workspaces (it uses GitHub Actions). Local folders cannot run commands from the browser.");
+  if (!S.autoTests && !(await approve("Run tests on GitHub Actions", `Commit ${W.overlay.size} staged change(s) to an agent branch and run a workflow.`))) return "The user denied the test run.";
+  let ws = W.ws; const base = `/repos/${ws.owner}/${ws.repo}`;
+  if (W.overlay.size) { const r = await ghCommit({ message:"Agent changes for test run", newBranch: ws.branch.startsWith("agent/") ? null : "agent/" + new Date().toISOString().replace(/\D/g, "").slice(2, 14), openPR:false }); ws = W.ws; ctx.item.note = `Committed to ${r.branch}`; }
+  const wfs = (await gh(`${base}/actions/workflows`)).workflows.filter(w => w.state === "active");
+  if (!wfs.length) return "No active GitHub Actions workflows found. Create .github/workflows/ci.yml with 'on: workflow_dispatch' and push it, then retry.";
+  const want = (a.workflow || "").toLowerCase(); const wf = wfs.find(w => want && (w.path.toLowerCase().endsWith(want) || w.name.toLowerCase() === want)) || wfs.find(w => /test|ci/i.test(w.name)) || wfs[0];
+  const t0 = Date.now();
+  try { await gh(`${base}/actions/workflows/${wf.id}/dispatches`, { method:"POST", body:{ ref:ws.branch } }); }
+  catch (e) { return `Could not dispatch ${wf.path}: ${e.message}. The workflow needs an 'on: workflow_dispatch:' trigger. Edit ${wf.path} to add it, commit via apply, and retry.`; }
+  let run = null;
+  for (let i = 0; i < 120 && !ctx.signal.aborted; i++) {
+    await sleep(i < 3 ? 4000 : 7000);
+    const rs = (await gh(`${base}/actions/workflows/${wf.id}/runs?branch=${encodeURIComponent(ws.branch)}&event=workflow_dispatch&per_page=5`)).workflow_runs;
+    run = rs.find(r => new Date(r.created_at).getTime() >= t0 - 15000) || run;
+    if (run) { ctx.item.note = `${wf.name}: ${run.status}`; schedule(ctx.msg); if (run.status === "completed") break; }
+  }
+  if (!run || run.status !== "completed") return "Timed out waiting for the workflow run. Check GitHub Actions manually.";
+  const jobs = (await gh(`${base}/actions/runs/${run.id}/jobs`)).jobs; let out = `Workflow ${wf.name}: ${run.conclusion} (${run.html_url})\n`;
+  for (const j of jobs) {
+    out += `\nJob ${j.name}: ${j.conclusion}\n`;
+    if (j.conclusion === "success") continue;
+    for (const s of j.steps || []) if (s.conclusion === "failure") out += `  failed step: ${s.name}\n`;
+    try { const an = await gh(`${base}/check-runs/${j.id}/annotations`); out += an.map(x => `  ${x.path}:${x.start_line} ${x.annotation_level}: ${x.message}`).join("\n") + "\n"; } catch {}
+    try { const c = new AbortController(); setTimeout(() => c.abort(), 20000); const txt = await gh(`${base}/actions/jobs/${j.id}/logs`, { raw:true, signal:c.signal }); out += "  log tail:\n" + txt.slice(-6000) + "\n"; } catch { out += "  (full logs not retrievable from the browser; see the run URL)\n"; }
+  }
+  return clip(out, TOOL_OUT);
+}, { gh:true });
+def("research", "Ask the live web-search researcher a question (current docs, library APIs, error messages). Use this instead of guessing about recent library versions.", { question:{ type:"string" } }, ["question"], async (a, ctx) => {
+  const r = await orChat({ model:resolveModel("research"), messages:[{ role:"system", content:AGENTS.research.system }, { role:"user", content:a.question }], maxTokens:4000, signal:ctx.signal }); return clip(r.content, TOOL_OUT);
+});
+def("remember", "Save a durable fact worth remembering across sessions (architecture decisions, conventions, how to run things).", { note:{ type:"string" } }, ["note"], async a => addMemory(a.note) ? "Saved to memory." : "Already in memory.");
+def("submit_plan", "Submit a step-by-step implementation plan for user approval. Use this when planning mode is on, instead of editing.", { plan:{ type:"string", description:"Markdown plan" } }, ["plan"], async () => "Plan submitted.", { planOnly:true });
+
+function toolSpecs(planMode, mcp) {
+  const l = Object.values(T).filter(t => !(t.gh && W.ws?.type !== "github") && !(planMode && t.write) && !(!planMode && t.planOnly) && !(planMode && t.spec.function.name === "run_tests")).map(t => t.spec);
+  return [...l, ...mcp.map(m => ({ type:"function", function:{ name:m.name, description:(m.tool.description || m.tool.name).slice(0, 500), parameters:m.tool.inputSchema || { type:"object", properties:{} } } }))];
+}
+const argSummary = a => { try { const s = Object.entries(a).map(([k, v]) => `${k}=${typeof v === "string" ? JSON.stringify(v.slice(0, 50)) : v}`).join(", "); return s.slice(0, 140); } catch { return ""; } };
+
+/* ============================== APPROVAL ============================== */
+let apRes = null;
+function approve(title, detail) { return new Promise(res => { $("apTitle").textContent = title; $("apDetail").textContent = detail; apRes = res; $("mApprove").hidden = false; }); }
+function apDone(v) { $("mApprove").hidden = true; const r = apRes; apRes = null; r?.(v); }
+
+/* ============================== SESSIONS ============================== */
+let SESS = new Map(), sess = null, busy = false, aborter = null;
+const newSession = () => ({ id:uid(), title:"New chat", created:Date.now(), updated:Date.now(), messages:[] });
+async function saveSess() { if (!sess.messages.length) return; sess.updated = Date.now(); SESS.set(sess.id, sess); await idb.put("sessions", JSON.parse(JSON.stringify(sess))).catch(() => {}); touchSync(); renderSessList(); }
+function renderSessList() {
+  const list = [...SESS.values()].filter(s => s.messages.length).sort((a, b) => b.updated - a.updated);
+  const day = 864e5, now = Date.now(); const groups = { "Today":[], "Yesterday":[], "Earlier":[] };
+  list.forEach(s => (now - s.updated < day ? groups.Today : now - s.updated < 2 * day ? groups.Yesterday : groups.Earlier).push(s));
+  $("sessList").innerHTML = Object.entries(groups).filter(([, v]) => v.length).map(([g, v]) => `<div class="grp">${g}</div>` + v.map(s => `<div class="sess ${sess?.id === s.id ? "on" : ""}" data-id="${s.id}"><span>${esc(s.title)}</span><button class="x" data-del="${s.id}" title="Delete">${ico("trash", 14)}</button></div>`).join("")).join("");
+}
+function loadSession(s) { sess = s; els.clear(); $("chat").querySelectorAll(".msg").forEach(e => e.remove()); $("empty").hidden = s.messages.length > 0; s.messages.forEach(m => { if (m.pending) { m.pending = false; m.error = m.error || "Interrupted before it finished."; } draw(m); }); renderSessList(); $("chat").scrollTop = $("chat").scrollHeight; }
+function buildHistory() {
+  const out = []; let n = 0;
+  for (let i = sess.messages.length - 1; i >= 0; i--) { const m = sess.messages[i]; if (m.pending || !m.content) continue; n += m.content.length; if (n > HIST_CHARS) break; out.unshift({ role:m.role, content:m.content }); }
+  return out;
+}
+
+/* ============================== RENDER ============================== */
+const els = new Map(), drawQ = new Set(); let raf = 0;
+function schedule(m) { if (!m) return; drawQ.add(m); if (!raf) raf = requestAnimationFrame(() => { raf = 0; const q = [...drawQ]; drawQ.clear(); q.forEach(draw); }); }
+const isOpen = (m, k, d) => m.ui && k in m.ui ? m.ui[k] : d;
+function traceHTML(m) {
+  const T = m.trace || []; if (!T.length) return "";
+  const steps = T.filter(t => t.type === "step" || t.type === "tool").length;
+  let h = "";
+  T.forEach((t, i) => {
+    if (t.type === "route") h += `<div class="ti"><div class="th"><b>Routing</b><span class="mut small">${esc(t.model || "")}</span></div><div class="mut">${esc(t.reasoning || "")}</div><div class="pills">${(t.steps || []).map(s => `<span class="pill">${esc(AGENTS[s.agent]?.label || s.agent)}</span>`).join("")}</div></div>`;
+    else if (t.type === "warn") h += `<div class="warnbox">${esc(t.text)}</div>`;
+    else if (t.type === "say") h += `<div class="ti mut">${esc(clip(t.text, 1500))}</div>`;
+    else if (t.type === "step") h += `<div class="ti st-${t.status}"><div class="th"><span class="dot"></span><b>${esc(t.label)}</b><span class="mut small mono">${esc(t.model)}</span><span class="mut small">${t.tokens ? t.tokens + " tokens" : ""}</span></div><div class="mut small" style="margin-top:4px">${esc(clip(t.subtask, 400))}</div><details data-k="s${i}" ${isOpen(m, "s" + i, t.status === "run") ? "open" : ""}><summary>Output</summary><pre>${esc(clip(t.text, 20000))}</pre></details></div>`;
+    else if (t.type === "tool") h += `<div class="ti st-${t.status}"><div class="th"><span class="dot"></span>${ico("wrench", 13)}<code>${esc(t.name)}</code><span class="mut small mono">${esc(t.argsText || "")}</span>${t.note ? `<span class="mut small">${esc(t.note)}</span>` : ""}</div>${t.result ? `<details data-k="t${i}" ${isOpen(m, "t" + i, false) ? "open" : ""}><summary>Result</summary><pre>${esc(clip(t.result, 8000))}</pre></details>` : ""}</div>`;
+  });
+  const sum = `${ico("chevron", 14)}<span>${m.pending ? "Working" : "Activity"}: ${steps} step${steps === 1 ? "" : "s"}${m.tokens ? ", " + m.tokens.toLocaleString() + " tokens" : ""}</span>`;
+  return `<details class="trace" data-k="trace" ${isOpen(m, "trace", !!m.pending) ? "open" : ""}><summary>${sum}</summary><div class="tbody">${h}</div></details>`;
+}
+function draw(m) {
+  let el = els.get(m.id);
+  if (!el) {
+    el = document.createElement("div"); el.className = "msg " + m.role; el.dataset.id = m.id; $("chat").appendChild(el); els.set(m.id, el);
+    el.innerHTML = m.role === "user" ? `<div class="bub"></div>` : `<div class="body md"></div><div class="trace-wrap"></div><div class="extra"></div><div class="meta"></div>`;
+    $("empty").hidden = true;
+  }
+  const near = $("chat").scrollHeight - $("chat").scrollTop - $("chat").clientHeight < 140;
+  if (m.role === "user") el.firstChild.textContent = m.content;
+  else {
+    const body = el.querySelector(".body");
+    if (m.content) mdInto(body, m.content); else if (m.pending && !(m.trace || []).length) { body._h = null; body.innerHTML = `<span class="typing"><i></i><i></i><i></i></span>`; } else { body._h = null; body.innerHTML = ""; }
+    el.querySelector(".trace-wrap").innerHTML = traceHTML(m);
+    let ex = "";
+    if (m.error) ex += `<div class="errbox">${esc(m.error)}</div>`;
+    if (m.stopped) ex += `<div class="meta">Stopped.</div>`;
+    if (m.plan && m.awaiting) ex += `<div class="plan-actions"><button class="btn primary" data-act="approve" data-id="${m.id}">Approve and run</button><span class="mut small">Or reply with changes to revise the plan.</span></div>`;
+    if (m.plan && m.approved) ex += `<div class="meta">Plan approved.</div>`;
+    el.querySelector(".extra").innerHTML = ex;
+    const models = [...new Set((m.trace || []).filter(t => t.model && (t.type === "step")).map(t => t.model))];
+    el.querySelector(".meta").textContent = !m.pending && (m.tokens || models.length) ? [models.join(", "), m.tokens ? m.tokens.toLocaleString() + " tokens" : ""].filter(Boolean).join("  |  ") : "";
+  }
+  if (near) $("chat").scrollTop = $("chat").scrollHeight;
+}
+document.addEventListener("toggle", e => { const d = e.target; if (!(d instanceof HTMLDetailsElement) || !d.dataset.k) return; const id = d.closest(".msg")?.dataset.id; const m = sess?.messages.find(x => x.id === id); if (m) (m.ui ??= {})[d.dataset.k] = d.open; }, true);
+
+function renderChanges() {
+  const list = W.ws ? changeList() : [];
+  $("chgBadge").hidden = !list.length; $("chgBadge").textContent = list.length;
+  if ($("changes").hidden) return;
+  let h = "";
+  if (!W.ws) h = `<p class="mut">Open a workspace to stage and review changes.</p>`;
+  else if (!list.length) h = `<p class="mut">No staged changes. Edits made by the agent appear here for review before anything is written.</p>`;
+  h += list.map(c => `<details class="file"><summary>${ico("chevron", 13)}<span class="p mono">${esc(c.path)}</span><span class="tag ${c.status === "added" ? "add" : c.status === "deleted" ? "del" : "mod"}">${c.status}</span><span class="tag">+${c.add} -${c.del}</span><button class="btn ghost sm" data-revert="${esc(c.path)}">Discard</button></summary><div class="diff mono">${diffHTML(c.ops)}</div></details>`).join("");
+  $("chgBody").innerHTML = h;
+  let a = "";
+  if (W.ws && list.length) {
+    const lastUser = [...(sess?.messages || [])].reverse().find(m => m.role === "user")?.content.split("\n")[0].slice(0, 70) || "Update";
+    a += `<input type="text" id="cmsg" value="${esc(lastUser)}" placeholder="Commit message">`;
+    if (W.ws.type === "github") a += `<label class="tog"><input type="checkbox" id="cpr" checked>Commit to a new branch and open a pull request (otherwise commit directly to ${esc(W.ws.branch)})</label>`;
+    a += `<div style="display:flex;gap:8px"><button class="btn primary grow" id="applyBtn">${W.ws.type === "github" ? "Commit to GitHub" : "Write to folder"}</button><button class="btn danger" id="discardAll">Discard all</button></div>`;
+    if (W.ws.type === "local") a += `<div class="mut small">A checkpoint is saved first so you can undo.</div>`;
+  }
+  $("chgApply").innerHTML = a;
+  if (W.ws?.type === "local") idb.all("checkpoints").then(cps => { cps = cps.filter(c => c.ws === W.ws.key).sort((x, y) => y.time - x.time).slice(0, 8); if (!cps.length || $("changes").hidden) return; $("chgBody").insertAdjacentHTML("beforeend", `<div class="grp" style="margin-left:0">Checkpoints</div>` + cps.map(c => `<div class="li"><span>${esc(c.label)} <span class="mut small">${new Date(c.time).toLocaleString()}</span></span><button class="btn sm" data-restore="${c.id}">${ico("undo", 13)}Restore</button></div>`).join("")); }).catch(() => {});
+}
+function updateWsUI() { $("wsLabel").textContent = W.ws ? (W.ws.type === "github" ? `${W.ws.label} @ ${W.ws.branch}` : W.ws.label) : "Open workspace"; }
+
+/* ============================== CHAT PIPELINE ============================== */
+function heuristicRoute(p) {
+  if (/```|\b(code|function|bug|error|stack ?trace|script|regex|sql|api|html|css|python|javascript|typescript|react|refactor|compile|debug|class|component)\b/i.test(p)) return "code";
+  if (/\b(solve|calculate|prove|equation|integral|derivative|probability|puzzle)\b|\d\s*[+*/^-]\s*\d/i.test(p)) return "reason";
+  if (/\b(latest|news|today|current|price|who is|search|look up|docs?|documentation)\b/i.test(p)) return "research";
+  if (/\b(plan|outline|draft|write|essay|brainstorm|strategy|summari[sz]e)/i.test(p)) return "plan";
+  return "quick";
+}
+const looksSimple = p => p.length < 90 && heuristicRoute(p) === "quick";
+function managerSystem() {
+  const roster = SPECIALISTS.map(k => `- "${k}": ${AGENTS[k].strength}.`).join("\n");
+  return `You are the Manager of a multi-agent AI team. Pick the specialist whose strengths best match each part of the request, and order them as a pipeline when later steps need earlier outputs (e.g. research -> code -> review). Max ${MAX_STEPS} steps; use one step when enough. Each subtask must be self-contained.\nSpecialists:\n${roster}\nRespond with ONLY strict JSON, no fences:\n{"steps": [{"agent": "${SPECIALISTS.join("|")}", "subtask": "..."}], "reasoning": "..."}`;
+}
+function parsePlan(raw) {
+  const c = raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ""); let j;
+  try { j = JSON.parse(c); } catch (e) { const m = c.match(/\{[\s\S]*\}/); if (!m) throw e; j = JSON.parse(m[0]); }
+  if (!Array.isArray(j.steps) || !j.steps.length) throw new Error("Plan has no steps.");
+  return { steps:j.steps.slice(0, MAX_STEPS).map(s => { const agent = String(s.agent || "").toLowerCase().trim(), subtask = String(s.subtask || "").trim(); if (!SPECIALISTS.includes(agent) || !subtask) throw new Error("Invalid step"); return { agent, subtask }; }), reasoning:String(j.reasoning || "") };
+}
+function stepMessages(agent, original, subtask, prior, hist) {
   const parts = [`<original_request>\n${original}\n</original_request>`];
-  if (prior.length) parts.push("<previous_steps>\n" + prior.map((p, i) =>
-    `<step_output step="${i + 1}" agent="${p.agent}">\n${p.output}\n</step_output>`).join("\n\n") + "\n</previous_steps>");
+  if (prior.length) parts.push("<previous_steps>\n" + prior.map((p, i) => `<step_output step="${i + 1}" agent="${p.agent}">\n${p.output}\n</step_output>`).join("\n\n") + "\n</previous_steps>");
   parts.push(`<your_subtask>\n${subtask}\n</your_subtask>\nComplete your subtask, building directly on any previous step outputs.`);
-  return [{ role: "system", content: AGENTS[agent].system }, ...history, { role: "user", content: parts.join("\n\n") }];
+  return [{ role:"system", content:AGENTS[agent].system + contextBlock() }, ...hist, { role:"user", content:parts.join("\n\n") }];
 }
-
-async function runPipeline(key, prompt, history, mode, forcedAgent, free) {
-  const logs = { mode, free, manager: null, steps: [], warnings: [], total: 0 };
-  let clean = prompt, forced = null;
-  const m = prompt.match(TAG_RE);
-  if (m) { forced = m[1].toLowerCase(); clean = prompt.slice(m[0].length).trim() || prompt; }
-  else if (mode === "Manual") forced = forcedAgent;
-
+async function runChat(am, text, hist, signal) {
+  const tr = am.trace; let clean = text, forced = null; const m = text.match(TAG_RE);
+  if (m) { forced = m[1].toLowerCase(); clean = text.slice(m[0].length).trim() || text; } else if (S.route !== "auto") forced = S.route;
   let steps;
-  if (forced) {
-    steps = [{ agent: forced, subtask: clean }];
-    logs.manager = { model: null, tokens: 0, reasoning: `Manual override: forced \`${forced}\` specialist (manager skipped).` };
-  } else {
-    const r = await route(key, clean, history, free);
-    steps = r.steps; logs.total += r.tokens;
-    logs.manager = { model: r.model, tokens: r.tokens, reasoning: r.reasoning };
-    if (r.warn) logs.warnings.push(r.warn);
+  if (forced) { steps = [{ agent:forced, subtask:clean }]; tr.push({ type:"route", reasoning:"Specialist chosen manually.", steps }); }
+  else if (S.free || looksSimple(clean)) { steps = [{ agent:heuristicRoute(clean), subtask:clean }]; tr.push({ type:"route", reasoning:S.free ? "Free mode: routed locally." : "Simple request: routed locally without a manager call.", steps }); }
+  else {
+    const model = resolveModel("manager"); $("status").textContent = "Routing...";
+    const r = await orChat({ model, messages:[{ role:"system", content:managerSystem() }, ...hist.slice(-6), { role:"user", content:clean }], temperature:0, maxTokens:600, signal });
+    am.tokens += r.usage?.total_tokens || 0;
+    try { const p = parsePlan(r.content); steps = p.steps; tr.push({ type:"route", model, reasoning:p.reasoning, steps }); }
+    catch (e) { steps = [{ agent:"plan", subtask:clean }]; tr.push({ type:"route", model, reasoning:"Router output could not be parsed; using the Planner.", steps }); tr.push({ type:"warn", text:`Router returned invalid JSON (${e.message}). Raw: ${r.content.slice(0, 200)}` }); }
   }
-
-  const outputs = [];
-  for (const step of steps) {
-    const model = modelFor(step.agent, free);
-    const msgs = buildStepMessages(step.agent, clean, step.subtask, outputs, history);
-    const { text, tokens } = await callLLM(key, model, msgs);
-    logs.total += tokens;
-    outputs.push({ agent: step.agent, output: text });
-    logs.steps.push({ agent: step.agent, label: AGENTS[step.agent].label, model, subtask: step.subtask, output: text, tokens });
+  schedule(am); const outs = [];
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i], last = i === steps.length - 1, model = resolveModel(st.agent);
+    const item = { type:"step", agent:st.agent, label:AGENTS[st.agent].label, model, subtask:st.subtask, text:"", tokens:0, status:"run" }; tr.push(item);
+    $("status").textContent = AGENTS[st.agent].label + "...";
+    try {
+      const r = await orChat({ model, messages:stepMessages(st.agent, clean, st.subtask, outs, hist), maxTokens:Math.max(AGENTS[st.agent].maxTok || 8000, st.agent === "code" ? S.maxTokens : 0), signal, onDelta: t => { item.text = t; if (last) am.content = t; schedule(am); } });
+      item.text = r.content; item.tokens = r.usage?.total_tokens || 0; item.status = "ok"; am.tokens += item.tokens; outs.push({ agent:st.agent, output:r.content }); if (last) am.content = r.content;
+    } catch (e) { item.status = "err"; throw e; }
+    schedule(am);
   }
-  return { answer: outputs[outputs.length - 1].output, logs };
 }
 
-/* ---------- UI ---------- */
-function logsHTML(l) {
-  let h = `<details><summary>Agent Routing &amp; Handoff Logs</summary><p><b>Mode:</b> ${esc(l.mode)} | <b>Model tier:</b> ${esc(l.free)} | <b>Total tokens:</b> ${l.total}</p>`;
-  if (l.manager) h += `<p><b>Manager</b> (<code>${esc(l.manager.model || "n/a")}</code>, ${l.manager.tokens} tokens): ${esc(l.manager.reasoning)}</p>`;
-  l.warnings.forEach(w => h += `<div class="warn">${esc(w)}</div>`);
-  l.steps.forEach((s, i) => h += `<div class="step"><b>Step ${i + 1}: ${esc(s.label)}</b> — <code>${esc(s.model)}</code> — ${s.tokens} tokens<br><i>Subtask:</i> ${esc(s.subtask)}<pre>${esc(s.output)}</pre></div>`);
-  return h + "</details>";
+/* ============================== AGENT LOOP ============================== */
+function agentSystem(planMode, plan) {
+  const ws = W.ws; const where = ws.type === "github" ? `GitHub repository ${ws.owner}/${ws.repo}, branch ${ws.branch}` : `local folder "${ws.label}"`;
+  const tree = W.allPaths().filter(p => !/package-lock|yarn\.lock|pnpm-lock/.test(p)); const shown = tree.slice(0, 300).join("\n") + (tree.length > 300 ? `\n...${tree.length - 300} more files (use list_files or search)` : "");
+  return `You are an autonomous software engineering agent working in: ${where}.
+Work in a loop: explore with tools, make changes, verify, and finish with a short summary.
+- Read files before editing them. Use repo_map, search, find_references and dependents to understand how files relate before changing shared code.
+- Prefer edit_file with a small exact snippet over rewriting whole files. When you write a file, provide the complete content, never placeholders or "rest unchanged".
+- Match the existing code style and conventions. Keep changes minimal and focused.
+- All edits are staged for the user to review; nothing is written to disk or GitHub until they apply it.
+- ${ws.type === "github" ? "Use run_tests after changes: it runs the repo's GitHub Actions workflow and returns failures. Read the failure, fix the cause, and run again until it passes." : "This is a local folder: commands cannot be run from the browser, so reason carefully about correctness and tell the user how to verify."}
+- ${ws.type === "github" ? "Use git_log and git_show to investigate history, and github_pr to read pull request feedback." : "Git history tools are unavailable for local folders."}
+- Use research for current library docs or error messages instead of guessing. Use remember for durable project facts.
+${planMode ? "\nPLANNING MODE: do not modify files. Explore as needed, then call submit_plan with a clear numbered plan (files to change, approach, risks, how to verify)." : ""}${plan ? `\nThe user approved this plan. Implement it now:\n${plan}\n` : ""}
+${contextBlock()}
+# Files (${tree.length})
+${shown}`;
 }
-function addMsg(role, html, cls = "") {
-  const d = document.createElement("div");
-  d.className = "msg " + role + " " + cls; d.innerHTML = html;
-  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
-  return d;
+function compact(msgs, budget) {
+  let n = msgs.reduce((a, m) => a + (m.content?.length || 0), 0); if (n < budget) return;
+  for (let i = 1; i < msgs.length - 8 && n > budget; i++) if (msgs[i].role === "tool" && msgs[i].content.length > 600) { n -= msgs[i].content.length - 80; msgs[i].content = msgs[i].content.slice(0, 400) + "\n...[older tool output trimmed to save context]"; }
 }
-function renderAll() {
-  $("chat").innerHTML = "";
-  state.messages.forEach(m => addMsg(m.role, m.error ? `<span class="err">${esc(m.content)}</span>` : (m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : md(m.content)) + (m.logs ? logsHTML(m.logs) : "")));
-}
-function renderModels() {
-  const tier = $("tier").value;
-  $("models").innerHTML = Object.keys(AGENTS).map(k => {
-    const m = modelFor(k, tier);
-    const note = tier === "free" && m === FREE_MODEL ? " <i>(no free variant, generic free router)</i>" : "";
-    return `${esc(AGENTS[k].label)}: <code>${esc(m)}</code>${note}`;
-  }).join("<br>");
-}
-function setMode(m) {
-  state.mode = m;
-  $("mAuto").classList.toggle("on", m === "Auto"); $("mMan").classList.toggle("on", m === "Manual");
-  $("manWrap").style.display = m === "Manual" ? "block" : "none";
+async function runAgent(am, text, hist, signal, plan = null) {
+  const planMode = S.planFirst && !plan, model = resolveModel("code"), tr = am.trace;
+  const mcp = await mcpTools(tr), mcpByName = new Map(mcp.map(m => [m.name, m]));
+  const tools = toolSpecs(planMode, mcp);
+  const messages = [{ role:"system", content:agentSystem(planMode, plan) }, ...hist, { role:"user", content:text }];
+  const ctxChars = Math.floor((catalog.get(model)?.context_length || 128000) * 3 * 0.7);
+  for (let it = 0; it < AGENT_ITERS; it++) {
+    if (signal.aborted) throw Object.assign(new Error("aborted"), { name:"AbortError" });
+    $("status").textContent = it ? `Step ${it + 1}...` : "Thinking...";
+    compact(messages, ctxChars);
+    const r = await orChat({ model, messages, tools, maxTokens:S.maxTokens, signal, onDelta: t => { am.content = t; schedule(am); } });
+    am.tokens += r.usage?.total_tokens || 0;
+    messages.push({ role:"assistant", content:r.content || "", ...(r.tool_calls.length ? { tool_calls:r.tool_calls } : {}) });
+    if (!r.tool_calls.length) { am.content = r.content; if (!tr.some(t => t.type === "tool")) tr.push({ type:"warn", text:"The model answered without using any tools." }); break; }
+    if (r.content.trim()) tr.push({ type:"say", text:r.content }); am.content = "";
+    let submitted = null;
+    for (const tc of r.tool_calls) {
+      let args = {}; try { args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {}; } catch { args = null; }
+      const item = { type:"tool", name:tc.function.name, argsText:args ? argSummary(args) : "(invalid arguments)", status:"run", result:"" }; tr.push(item); schedule(am);
+      let result;
+      try {
+        if (!args) throw new Error("Arguments were not valid JSON. Retry with valid JSON.");
+        if (tc.function.name === "submit_plan") { submitted = String(args.plan || ""); result = "Plan submitted for approval."; }
+        else if (mcpByName.has(tc.function.name)) {
+          const m = mcpByName.get(tc.function.name);
+          if (!S.autoMcp && !(await approve(`Run MCP tool ${m.tool.name}`, `${m.srv.name}\n${JSON.stringify(args, null, 2).slice(0, 800)}`))) result = "The user denied this tool call.";
+          else { const o = await mcpRpc(m.srv, "tools/call", { name:m.tool.name, arguments:args }, Date.now()); result = (o.content || []).map(c => c.text ?? JSON.stringify(c)).join("\n") || JSON.stringify(o); }
+        }
+        else if (T[tc.function.name]) result = await T[tc.function.name].run(args, { signal, item, msg:am });
+        else result = "Unknown tool: " + tc.function.name;
+        item.status = "ok";
+      } catch (e) { result = "Error: " + e.message; item.status = "err"; }
+      result = clip(String(result), TOOL_OUT); item.result = clip(result, 6000);
+      messages.push({ role:"tool", tool_call_id:tc.id, content:result }); schedule(am);
+    }
+    if (submitted !== null) { am.content = submitted; am.plan = submitted; am.awaiting = true; break; }
+    if (it === AGENT_ITERS - 1) am.error = "Stopped after reaching the step limit. Send a follow-up to continue.";
+  }
+  if (W.overlay.size) { toast(`${W.overlay.size} staged change(s) ready for review`); }
+  renderChanges();
 }
 
+/* ============================== SEND ============================== */
+async function startRun(text, { plan = null } = {}) {
+  if (!getKey()) { toast("Add your OpenRouter API key in Settings"); openSettings("general"); return; }
+  if (S.mode === "agent" && !W.ws) { toast("Open a workspace first"); openWorkspace(); return; }
+  const hist = buildHistory();
+  const um = { id:uid(), role:"user", content:text }; sess.messages.push(um);
+  if (sess.title === "New chat") sess.title = text.slice(0, 56);
+  const am = { id:uid(), role:"assistant", content:"", trace:[], pending:true, tokens:0, ui:{}, mode:S.mode };
+  sess.messages.push(am); draw(um); draw(am); $("chat").scrollTop = $("chat").scrollHeight;
+  busy = true; aborter = new AbortController(); setSend();
+  try { if (S.mode === "agent") await runAgent(am, text, hist, aborter.signal, plan); else await runChat(am, text, hist, aborter.signal); }
+  catch (e) { if (e.name === "AbortError") am.stopped = true; else am.error = e instanceof AgentError ? e.message : "Unexpected error: " + e.message; }
+  finally { am.pending = false; busy = false; aborter = null; $("status").textContent = ""; (am.trace || []).forEach(t => { if (t.status === "run") t.status = "err"; }); draw(am); setSend(); await saveSess(); }
+}
+function setSend() { $("send").innerHTML = busy ? ico("stop", 18) : ico("arrowup", 18); $("send").title = busy ? "Stop" : "Send"; }
 async function send() {
-  const prompt = $("input").value.trim();
-  if (!prompt || state.busy) return;
-  const key = $("key").value.trim();
-  if (!key) { alert("Please enter your OpenRouter API key in the sidebar."); return; }
-  try { $("remember").checked ? localStorage.setItem("or_key", key) : localStorage.removeItem("or_key"); } catch {}
+  if (busy) { aborter?.abort(); return; }
+  const text = $("input").value.trim(); if (!text) return;
+  $("input").value = ""; autoGrow(); await startRun(text);
+}
+function autoGrow() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 220) + "px"; }
 
-  const history = state.messages.filter(m => !m.error).slice(-HISTORY_TURNS).map(m => ({ role: m.role, content: m.content }));
-  state.messages.push({ role: "user", content: prompt });
-  $("input").value = ""; $("input").style.height = "auto";
-  addMsg("user", esc(prompt).replace(/\n/g, "<br>"));
-  const pending = addMsg("assistant", "<i>Routing and running agents…</i>");
-  state.busy = true; $("send").disabled = true;
-  try {
-    if ($("tier").value === "free") await loadFreeCatalog();
-    const { answer, logs } = await runPipeline(key, prompt, history, state.mode, $("spec").value, $("tier").value);
-    state.messages.push({ role: "assistant", content: answer, logs });
-    pending.innerHTML = md(answer) + logsHTML(logs);
-  } catch (e) {
-    const msg = e instanceof AgentError ? e.message : "Unexpected error: " + e.message;
-    state.messages.push({ role: "assistant", content: "⚠️ " + msg, error: true });
-    pending.innerHTML = `<span class="err">⚠️ ${esc(msg)}</span>`;
-  } finally {
-    state.busy = false; $("send").disabled = false;
-    $("chat").scrollTop = $("chat").scrollHeight; $("input").focus();
-  }
+/* ============================== THEME / MODE ============================== */
+const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const dark = S.theme === "dark" || (S.theme === "system" && mq?.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("hljs-css").href = `https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/${dark ? "github-dark" : "github"}.min.css`;
+  $("themeBtn").innerHTML = ico(dark ? "sun" : "moon", 18);
+}
+mq?.addEventListener?.("change", () => { if (S.theme === "system") applyTheme(); });
+function applyMode() {
+  $("modeSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+  $("routeSel").hidden = S.mode !== "chat"; $("planTog").hidden = S.mode !== "agent"; $("planFirst").checked = S.planFirst;
+  $("input").placeholder = S.mode === "agent" ? "Describe what to build or fix in the workspace..." : "Message the router. Use @research, @code, @reason, @plan, @review or @quick to pick a specialist.";
 }
 
-$("spec").innerHTML = SPECIALISTS.map(k => `<option value="${k}">${esc(AGENTS[k].label)}</option>`).join("");
-$("mAuto").onclick = () => setMode("Auto");
-$("mMan").onclick = () => setMode("Manual");
-$("tier").onchange = async () => { if ($("tier").value === "free") { $("models").textContent = "Loading free models…"; await loadFreeCatalog(); } renderModels(); };
-$("clear").onclick = () => { state.messages = []; renderAll(); };
-$("form").onsubmit = e => { e.preventDefault(); send(); };
-$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-$("input").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; });
-try { const k = localStorage.getItem("or_key"); if (k) { $("key").value = k; $("remember").checked = true; } } catch {}
-renderModels();
+/* ============================== SETTINGS UI ============================== */
+let setTab = "general";
+function openSettings(t) { setTab = t || setTab; renderSettings(); $("mSettings").hidden = false; }
+function renderSettings() {
+  $("setTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === setTab));
+  const P = $("setPane"); let h = "";
+  if (setTab === "general") h = `
+    <div class="row"><label class="l" for="sKey">OpenRouter API key</label><input type="password" id="sKey" value="${esc(getKey())}" placeholder="sk-or-v1-..." autocomplete="off"><div class="hint">Saved in this browser only. It is sent straight to OpenRouter and nowhere else. <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="color:var(--acc)">Get a key</a></div></div>
+    <label class="switch"><input type="checkbox" id="sFree" ${S.free ? "checked" : ""}><span><b>Free mode</b><br><span class="mut small">Every agent uses openrouter/free. Slower and weaker, but costs nothing.</span></span></label>
+    <div class="two"><div class="row"><label class="l" for="sTheme">Theme</label><select id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="row"><label class="l" for="sTok">Max output tokens</label><input type="number" id="sTok" min="1000" max="64000" step="1000" value="${S.maxTokens}"><div class="hint">Higher lets the coder write longer files.</div></div></div>
+    <label class="switch"><input type="checkbox" id="sTests" ${S.autoTests ? "checked" : ""}><span>Run tests without asking each time</span></label>
+    <label class="switch"><input type="checkbox" id="sMcp" ${S.autoMcp ? "checked" : ""}><span>Run integration (MCP) tools without asking</span></label>`;
+  else if (setTab === "models") {
+    h = `<div class="hint" style="margin:0 0 12px">Leave a field empty to automatically use the newest matching model from OpenRouter. Type to search all available models.</div>`;
+    for (const k of Object.keys(AGENTS)) { const auto = autoModel(k), cur = (S.models[k] || "").trim() || auto, c = catalog.get(cur)?.context_length;
+      h += `<div class="mrow"><div><b>${AGENTS[k].label}</b><div class="mut small">${c ? Math.round(c / 1000) + "k context" : ""}</div></div><input type="text" list="modelList" data-model="${k}" value="${esc(S.models[k] || "")}" placeholder="${esc(auto)}"></div>`; }
+    h += `<button class="btn sm" id="refreshCat">Refresh model list</button><div class="hint">${catalog.size} models loaded. The Agent mode uses the Coder model.</div>`;
+  }
+  else if (setTab === "memory") h = `
+    <div class="row"><label class="l" for="sRules">Global rules</label><textarea class="f" id="sRules" placeholder="Coding style, preferred libraries, forbidden patterns...">${esc(S.rules)}</textarea><div class="hint">Applied to every chat. Project files like CLAUDE.md, AGENTS.md and .cursorrules in the open workspace are also read automatically.</div></div>
+    <h3>Memory</h3><div class="hint" style="margin-bottom:6px">Durable facts the agent has saved or you add. Included in every request.</div>
+    <div class="list">${MEM.map(m => `<div class="li"><span title="${esc(m.text)}">${esc(m.text)}</span><button class="btn ghost sm" data-delmem="${m.id}">${ico("trash", 14)}</button></div>`).join("") || `<div class="mut small">Nothing saved yet.</div>`}</div>
+    <div style="display:flex;gap:8px"><input type="text" id="memIn" placeholder="Add a note"><button class="btn" id="memAdd">Add</button></div>`;
+  else if (setTab === "github") { const has = !!LS.get("ar_gh"); h = `
+    <div class="row"><label class="l" for="sGh">GitHub personal access token</label><input type="password" id="sGh" value="${esc(LS.get("ar_gh") || "")}" placeholder="github_pat_..." autocomplete="off"><div class="hint">Needed for private repos, committing, pull requests and running tests. Use a fine-grained token with repository permissions: Contents (read/write), Pull requests (read/write), Actions (read/write), Metadata (read). Saved in this browser only.</div></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="ghVerify">Verify token</button><span class="mut small" id="ghStatus">${has ? "Token saved." : "No token."}</span></div>`; }
+  else if (setTab === "mcp") h = `
+    <div class="hint" style="margin:0 0 10px">Connect remote MCP servers (Streamable HTTP) so the agent can use tools like Linear, Sentry or a database. The server must allow requests from the browser (CORS).</div>
+    <div class="list">${S.mcp.map((s, i) => `<div class="li"><span><b>${esc(s.name)}</b> <span class="mut small">${esc(s.url)}</span></span><button class="btn sm" data-mcptest="${i}">Test</button><button class="btn ghost sm" data-mcpdel="${i}">${ico("trash", 14)}</button></div>`).join("") || `<div class="mut small">No servers added.</div>`}</div>
+    <div class="two"><input type="text" id="mName" placeholder="Name"><input type="text" id="mUrl" placeholder="https://server/mcp"></div>
+    <input type="password" id="mAuth" placeholder="Authorization header value (optional), e.g. Bearer abc" style="width:100%;margin:8px 0"><button class="btn" id="mAdd">Add server</button><div class="hint" id="mcpStatus"></div>`;
+  else if (setTab === "account") h = acctHTML();
+  P.innerHTML = h;
+  if (setTab === "general") $("sTheme").value = S.theme;
+}
+function acctHTML() {
+  if (!profile) return `<p>Sign in with Google to save your chats, memory and settings to your own Google Drive (a hidden app folder) and use them on any device.</p><button class="btn primary" id="gIn">Sign in with Google</button><div class="hint" id="syncSt">API keys and tokens are never synced.</div>`;
+  const live = gTok && Date.now() < gExp;
+  return `<div class="li" style="margin-bottom:12px">${profile.picture ? `<img src="${esc(profile.picture)}" width="32" height="32" style="border-radius:50%" alt="">` : ""}<span><b>${esc(profile.name || "")}</b><br><span class="mut small">${esc(profile.email || "")}</span></span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="gSync">${live ? "Sync now" : "Reconnect and sync"}</button><button class="btn" id="gOut">Sign out</button></div><div class="hint" id="syncSt">${esc(syncMsg)}</div>`;
+}
+function bindSettings() {
+  const P = $("setPane");
+  P.addEventListener("input", e => {
+    const t = e.target;
+    if (t.id === "sKey") LS.set("ar_key", t.value.trim());
+    else if (t.id === "sGh") LS.set("ar_gh", t.value.trim());
+    else if (t.id === "sTok") { S.maxTokens = Math.max(1000, +t.value || 16000); saveS(); }
+    else if (t.id === "sRules") { S.rules = t.value; saveS(); }
+    else if (t.dataset.model) { const v = t.value.trim(); if (v) S.models[t.dataset.model] = v; else delete S.models[t.dataset.model]; saveS(); }
+  });
+  P.addEventListener("change", e => {
+    const t = e.target;
+    if (t.id === "sFree") { S.free = t.checked; saveS(); } else if (t.id === "sTheme") { S.theme = t.value; saveS(); applyTheme(); }
+    else if (t.id === "sTests") { S.autoTests = t.checked; saveS(false); } else if (t.id === "sMcp") { S.autoMcp = t.checked; saveS(false); }
+  });
+  P.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.id === "refreshCat") { await kvSet("catalog", null); await loadCatalog(); toast("Model list refreshed"); }
+    else if (b.id === "memAdd") { if (addMemory($("memIn").value)) renderSettings(); }
+    else if (b.dataset.delmem) { delMemory(b.dataset.delmem); renderSettings(); }
+    else if (b.id === "ghVerify") { $("ghStatus").textContent = "Checking..."; try { const u = await gh("/user"); $("ghStatus").textContent = "Signed in as " + u.login; } catch (er) { $("ghStatus").textContent = er.message; } }
+    else if (b.id === "mAdd") { const name = $("mName").value.trim(), url = $("mUrl").value.trim(); if (!name || !/^https?:\/\//.test(url)) return toast("Enter a name and an http(s) URL"); S.mcp.push({ name, url, auth:$("mAuth").value.trim() }); saveS(false); renderSettings(); }
+    else if (b.dataset.mcpdel) { const s = S.mcp.splice(+b.dataset.mcpdel, 1)[0]; mcpState.delete(s.url); saveS(false); renderSettings(); }
+    else if (b.dataset.mcptest) { const s = S.mcp[+b.dataset.mcptest]; $("mcpStatus").textContent = "Connecting..."; try { const srv = await mcpConnect(s); mcpState.set(s.url, srv); $("mcpStatus").textContent = `Connected. ${srv.tools.length} tools: ${srv.tools.map(t => t.name).join(", ").slice(0, 200)}`; } catch (er) { $("mcpStatus").textContent = "Failed: " + er.message; } }
+    else if (b.id === "gIn" || b.id === "gSync") { try { if (gTok && Date.now() < gExp) await syncNow(); else await gSignIn(true); } catch (er) { toast(er.message, 4500); } renderSettings(); }
+    else if (b.id === "gOut") { gSignOut(); renderSettings(); }
+  });
+}
+
+/* ============================== WORKSPACE UI ============================== */
+let wsTab = "github", repoCache = null, pendingLocal = null;
+async function openWorkspace() { await renderWs(); $("mWs").hidden = false; }
+async function renderWs() {
+  const P = $("wsPane"), hasFS = !!window.showDirectoryPicker;
+  let h = `<div class="seg" style="margin-bottom:14px"><button data-wt="github" class="${wsTab === "github" ? "on" : ""}">GitHub repository</button><button data-wt="local" class="${wsTab === "local" ? "on" : ""}">Local folder</button></div>`;
+  if (wsTab === "github") {
+    h += LS.get("ar_gh") ? `<div class="row"><label class="l" for="repoQ">Repository</label><input type="text" id="repoQ" placeholder="Filter your repositories..."><select id="repoSel" size="7" style="width:100%;margin-top:8px;padding:4px"><option disabled>Loading...</option></select></div><div class="row"><label class="l" for="brSel">Branch</label><select id="brSel"></select></div><button class="btn primary" id="openGh">Open repository</button>`
+      : `<p class="mut">Add a GitHub token in Settings to browse your repositories, or enter a public repo below.</p><div class="two"><input type="text" id="pubRepo" placeholder="owner/repo"><input type="text" id="pubBranch" placeholder="branch (optional)"></div><div style="margin-top:10px;display:flex;gap:8px"><button class="btn primary" id="openPub">Open</button><button class="btn" data-set="github">Open GitHub settings</button></div>`;
+  } else {
+    h += hasFS ? `<p class="mut">Pick a folder on this computer. The agent reads it, and changes are written only when you apply them (with an undo checkpoint).</p><button class="btn primary" id="pickDir">Choose folder</button>${pendingLocal ? `<button class="btn" id="resumeDir" style="margin-left:8px">Resume ${esc(pendingLocal.name)}</button>` : ""}` : `<p class="mut">Local folders need a Chromium-based browser (Chrome, Edge, Arc, Brave). Use a GitHub repository instead in this browser.</p>`;
+  }
+  if (W.ws) h += `<hr style="border:0;border-top:1px solid var(--bd);margin:18px 0"><div class="li"><span>Open now: <b>${esc(W.ws.label)}</b></span><button class="btn sm danger" id="closeWs">Close</button></div>`;
+  P.innerHTML = h;
+  if (wsTab === "github" && LS.get("ar_gh")) loadRepos();
+}
+async function loadRepos() {
+  try {
+    repoCache ??= await gh("/user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member");
+    const draw = q => { $("repoSel").innerHTML = repoCache.filter(r => r.full_name.toLowerCase().includes(q)).map(r => `<option value="${esc(r.full_name)}" data-b="${esc(r.default_branch)}">${esc(r.full_name)}${r.private ? " (private)" : ""}</option>`).join(""); if ($("repoSel").options.length) { $("repoSel").selectedIndex = 0; loadBranches(); } };
+    draw(""); $("repoQ").oninput = e => draw(e.target.value.toLowerCase()); $("repoSel").onchange = loadBranches;
+  } catch (e) { $("repoSel").innerHTML = `<option disabled>${esc(e.message)}</option>`; }
+}
+async function loadBranches() {
+  const o = $("repoSel").selectedOptions[0]; if (!o) return; const full = o.value, def = o.dataset.b;
+  $("brSel").innerHTML = `<option>${esc(def)}</option>`;
+  try { const bs = await gh(`/repos/${full}/branches?per_page=100`); $("brSel").innerHTML = bs.map(b => `<option ${b.name === def ? "selected" : ""}>${esc(b.name)}</option>`).join(""); } catch {}
+}
+async function openGhWs(owner, repo, branch) {
+  toast("Opening repository..."); const ws = new GHWorkspace(owner, repo, branch);
+  try { await W.open(ws); S.lastWs = { t:"gh", owner, repo, branch }; saveS(false); $("mWs").hidden = true; toast(`Opened ${owner}/${repo}`); } catch (e) { toast(e.message, 5000); }
+}
+async function openLocal(handle) {
+  try { const perm = await handle.requestPermission({ mode:"readwrite" }); if (perm !== "granted") return toast("Permission denied"); toast("Reading folder..."); await W.open(new LocalWorkspace(handle)); await kvSet("lastHandle", handle); S.lastWs = { t:"local" }; saveS(false); $("mWs").hidden = true; toast("Opened " + handle.name); } catch (e) { toast(e.message, 5000); }
+}
+
+/* ============================== GOOGLE LOGIN + DRIVE SYNC ============================== */
+let profile = (() => { try { return JSON.parse(LS.get("ar_profile") || "null"); } catch { return null; } })();
+let gTok = null, gExp = 0, syncMsg = "Not synced yet.";
+const DRIVE_FILE = "agent-router-data.json";
+function gRequest() {
+  return new Promise((res, rej) => {
+    if (!window.google?.accounts?.oauth2) return rej(new Error("Google sign-in did not load. Check your connection or ad blocker."));
+    google.accounts.oauth2.initTokenClient({ client_id:GOOGLE_CLIENT_ID, scope:G_SCOPE, hint:profile?.email, callback: r => { if (r.error) return rej(new Error(r.error_description || r.error)); gTok = r.access_token; gExp = Date.now() + (r.expires_in - 60) * 1000; res(gTok); }, error_callback: e => rej(new Error(e.type === "popup_closed" ? "Sign-in was cancelled." : "Google sign-in failed: " + (e.type || "unknown"))) }).requestAccessToken({ prompt:"" });
+  });
+}
+async function gSignIn(syncAfter = true) {
+  await gRequest();
+  const u = await (await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers:{ Authorization:"Bearer " + gTok } })).json();
+  profile = { name:u.name, email:u.email, picture:u.picture }; LS.set("ar_profile", JSON.stringify(profile)); updateAcct();
+  if (syncAfter) await syncNow();
+}
+function gSignOut() { try { if (gTok) google.accounts.oauth2.revoke(gTok, () => {}); } catch {} gTok = null; gExp = 0; profile = null; LS.del("ar_profile"); syncMsg = "Signed out."; updateAcct(); toast("Signed out. Local data was kept."); }
+function updateAcct() {
+  $("acctBtn").innerHTML = profile ? `${profile.picture ? `<img src="${esc(profile.picture)}" alt="">` : ""}<span class="t">${esc((profile.name || profile.email || "").split(" ")[0])}</span>` : `<span class="t">Sign in</span>`;
+}
+async function dFetch(url, opt = {}) {
+  const r = await fetch(url, { ...opt, headers:{ Authorization:"Bearer " + gTok, ...(opt.headers || {}) } });
+  if (r.status === 401) { gTok = null; throw new AgentError("Google session expired. Reconnect in Settings > Account."); }
+  if (r.status === 403 || r.status === 404) throw new AgentError(`Google Drive error ${r.status}. Make sure the Drive API is enabled for this OAuth client and you granted Drive access.`);
+  if (!r.ok) throw new AgentError("Google Drive error " + r.status);
+  return r;
+}
+async function syncNow() {
+  if (!gTok || Date.now() > gExp) await gRequest();
+  syncMsg = "Syncing..."; if (setTab === "account" && $("syncSt")) $("syncSt").textContent = syncMsg;
+  const q = encodeURIComponent(`name='${DRIVE_FILE}'`);
+  const id = (await (await dFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`)).json()).files?.[0]?.id || null;
+  const remote = id ? await (await dFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json() : null;
+  if (remote) {
+    for (const [k, ts] of Object.entries(remote.tombs || {})) TOMBS[k] ??= ts;
+    for (const rs of remote.sessions || []) { if ((TOMBS["s:" + rs.id] || 0) > rs.updated) continue; const l = SESS.get(rs.id); if (!l || rs.updated > l.updated) { SESS.set(rs.id, rs); await idb.put("sessions", rs).catch(() => {}); } }
+    for (const [k, ts] of Object.entries(TOMBS)) if (k.startsWith("s:")) { const l = SESS.get(k.slice(2)); if (l && l.updated < ts) { SESS.delete(k.slice(2)); idb.del("sessions", k.slice(2)).catch(() => {}); } }
+    const have = new Set(MEM.map(m => m.text)); for (const m of remote.memory || []) if (!have.has(m.text) && !TOMBS["m:" + m.id]) MEM.push(m);
+    MEM = MEM.filter(m => !TOMBS["m:" + m.id]); kvSet("memory", MEM);
+    if ((remote.settings?._ts || 0) > (S._ts || 0)) { for (const k of ["models", "free", "maxTokens", "rules", "theme"]) if (k in remote.settings) S[k] = remote.settings[k]; S._ts = remote.settings._ts; saveS(false); applyTheme(); }
+  }
+  kvSet("tombs", TOMBS);
+  let sessions = [...SESS.values()].filter(s => s.messages.length).sort((a, b) => b.updated - a.updated);
+  const payload = () => JSON.stringify({ v:1, sessions, memory:MEM, tombs:TOMBS, settings:{ models:S.models, free:S.free, maxTokens:S.maxTokens, rules:S.rules, theme:S.theme, _ts:S._ts } });
+  let body = payload(); while (body.length > 7e6 && sessions.length > 5) { sessions = sessions.slice(0, Math.floor(sessions.length * .8)); body = payload(); }
+  const bnd = "arb" + uid();
+  if (id) await dFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { method:"PATCH", headers:{ "Content-Type":"application/json" }, body });
+  else await dFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method:"POST", headers:{ "Content-Type":"multipart/related; boundary=" + bnd }, body:`--${bnd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name:DRIVE_FILE, parents:["appDataFolder"] })}\r\n--${bnd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bnd}--` });
+  syncMsg = "Synced at " + new Date().toLocaleTimeString(); if (setTab === "account" && $("syncSt")) $("syncSt").textContent = syncMsg;
+  renderSessList();
+}
+const touchSync = debounce(async () => { if (gTok && Date.now() < gExp) { try { await syncNow(); } catch (e) { syncMsg = "Sync failed: " + e.message; } } }, 5000);
+
+/* ============================== WIRING ============================== */
+function openCmp(id) { $(id).hidden = false; }
+document.querySelectorAll("[data-i]").forEach(e => e.insertAdjacentHTML("afterbegin", ico(e.dataset.i, e.classList.contains("ib") ? 18 : 16)));
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $(b.dataset.close).hidden = true);
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("mousedown", e => { if (e.target === m && m.id !== "mApprove") m.hidden = true; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("mApprove").hidden) apDone(false); else document.querySelectorAll(".modal:not([hidden])").forEach(m => m.hidden = true); } });
+$("apAllow").onclick = () => apDone(true); $("apDeny").onclick = () => apDone(false);
+$("send").onclick = send;
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$("input").addEventListener("input", autoGrow);
+$("newChat").onclick = () => { if (busy) return; sess = newSession(); loadSession(sess); $("input").focus(); if (innerWidth < 820) toggleSide(false); };
+function toggleSide(v) { S.sideOpen = v ?? !S.sideOpen; $("app").classList.toggle("noside", !S.sideOpen); saveS(false); }
+$("toggleSide").onclick = () => toggleSide();
+$("sessList").onclick = e => { const d = e.target.closest("[data-del]"); if (d) { e.stopPropagation(); const id = d.dataset.del; SESS.delete(id); idb.del("sessions", id).catch(() => {}); TOMBS["s:" + id] = Date.now(); kvSet("tombs", TOMBS); touchSync(); if (sess?.id === id) { sess = newSession(); loadSession(sess); } renderSessList(); return; } const s = e.target.closest(".sess"); if (s && !busy) { loadSession(SESS.get(s.dataset.id)); if (innerWidth < 820) toggleSide(false); } };
+$("exportLogs").onclick = () => { const blob = new Blob([JSON.stringify({ exported:new Date().toISOString(), sessions:[...SESS.values()] }, null, 2)], { type:"application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "agent-router-logs.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+$("themeBtn").onclick = () => { const dark = document.documentElement.dataset.theme === "dark"; S.theme = dark ? "light" : "dark"; saveS(); applyTheme(); };
+$("settingsBtn").onclick = () => openSettings();
+$("setTabs").onclick = e => { const b = e.target.closest("button"); if (b) { setTab = b.dataset.t; renderSettings(); } };
+$("acctBtn").onclick = () => openSettings("account");
+$("wsBtn").onclick = openWorkspace;
+$("changesBtn").onclick = () => { $("changes").hidden = !$("changes").hidden; renderChanges(); };
+$("closeChanges").onclick = () => $("changes").hidden = true;
+$("modeSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.mode = b.dataset.m; saveS(false); applyMode(); };
+$("planFirst").onchange = e => { S.planFirst = e.target.checked; saveS(false); };
+$("routeSel").innerHTML = `<option value="auto">Auto route</option>` + SPECIALISTS.map(k => `<option value="${k}">${AGENTS[k].label}</option>`).join("");
+$("routeSel").value = SPECIALISTS.includes(S.route) ? S.route : "auto"; $("routeSel").onchange = e => { S.route = e.target.value; saveS(false); };
+$("sugg").innerHTML = SUGGESTIONS.map((s, i) => `<button data-s="${i}"><b>${esc(s.t)}</b><span>${esc(s.d)}</span></button>`).join("");
+$("sugg").onclick = e => { const b = e.target.closest("button"); if (!b) return; const s = SUGGESTIONS[+b.dataset.s]; S.mode = s.m; saveS(false); applyMode(); $("input").value = s.p; autoGrow(); $("input").focus(); };
+$("chat").onclick = e => {
+  const b = e.target.closest("button[data-act]"); if (!b || busy) return;
+  const m = sess.messages.find(x => x.id === b.dataset.id); if (!m?.plan) return;
+  m.awaiting = false; m.approved = true; S.mode = "agent"; applyMode(); draw(m); startRun("The plan is approved. Implement it now.", { plan:m.plan });
+};
+$("changes").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.revert) { e.preventDefault(); W.overlay.delete(b.dataset.revert); W.index = null; W.indexing = null; W.saveOverlay(); renderChanges(); }
+  else if (b.dataset.restore) { await restoreCheckpoint(b.dataset.restore); }
+  else if (b.id === "discardAll") { W.overlay = new Map(); W.index = null; W.indexing = null; W.saveOverlay(); renderChanges(); }
+  else if (b.id === "applyBtn") {
+    const msg = ($("cmsg").value.trim() || "Update") + ""; b.disabled = true; b.textContent = "Applying...";
+    try {
+      if (W.ws.type === "github") { const pr = $("cpr").checked; const r = await ghCommit({ message:msg, newBranch: pr ? "agent/" + new Date().toISOString().replace(/\D/g, "").slice(2, 14) : null, openPR:pr }); toast(r.prUrl ? "Pull request opened" : "Committed " + r.sha.slice(0, 7), 4000); if (r.prUrl) window.open(r.prUrl, "_blank", "noopener"); }
+      else { await localApply(msg); toast("Written to folder. A checkpoint was saved.", 4000); }
+    } catch (er) { toast(er.message, 6000); }
+    renderChanges();
+  }
+});
+$("wsPane").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.wt) { wsTab = b.dataset.wt; renderWs(); }
+  else if (b.dataset.set) { $("mWs").hidden = true; openSettings(b.dataset.set); }
+  else if (b.id === "openGh") { const o = $("repoSel").selectedOptions[0]; if (o) { const [ow, rp] = o.value.split("/"); openGhWs(ow, rp, $("brSel").value); } }
+  else if (b.id === "openPub") { const [ow, rp] = $("pubRepo").value.trim().split("/"); if (!ow || !rp) return toast("Use owner/repo"); let br = $("pubBranch").value.trim(); try { if (!br) br = (await gh(`/repos/${ow}/${rp}`)).default_branch; openGhWs(ow, rp, br); } catch (er) { toast(er.message, 5000); } }
+  else if (b.id === "pickDir") { try { openLocal(await window.showDirectoryPicker({ mode:"readwrite" })); } catch {} }
+  else if (b.id === "resumeDir") openLocal(pendingLocal);
+  else if (b.id === "closeWs") { W.close(); S.lastWs = null; saveS(false); renderWs(); }
+});
+
+/* ============================== BOOT ============================== */
+(async function boot() {
+  applyTheme(); applyMode(); setSend(); updateAcct(); updateWsUI(); bindSettings(); $("app").classList.toggle("noside", !S.sideOpen || innerWidth < 820);
+  await loadMem();
+  try { for (const s of await idb.all("sessions")) SESS.set(s.id, s); } catch {}
+  const latest = [...SESS.values()].filter(s => s.messages.length).sort((a, b) => b.updated - a.updated)[0];
+  sess = newSession(); loadSession(sess); renderSessList();
+  loadCatalog();
+  const lw = S.lastWs;
+  try {
+    if (lw?.t === "gh") await W.open(new GHWorkspace(lw.owner, lw.repo, lw.branch));
+    else if (lw?.t === "local" && window.showDirectoryPicker) { const h = await kvGet("lastHandle", null); if (h) { if ((await h.queryPermission({ mode:"readwrite" })) === "granted") await W.open(new LocalWorkspace(h)); else pendingLocal = h; } }
+  } catch { /* workspace can be reopened manually */ }
+})();
 </script>
 </body>
 </html>
