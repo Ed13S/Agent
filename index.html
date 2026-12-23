@@ -53,7 +53,8 @@ form button:disabled{opacity:.5;cursor:wait}
   <label>Mode</label>
   <div class="seg"><button id="mAuto" class="on" type="button">Auto</button><button id="mMan" type="button">Manual</button></div>
   <div id="manWrap" style="display:none"><label for="spec">Specialist</label><select id="spec"></select></div>
-  <div class="row"><input type="checkbox" id="free"><label for="free" style="margin:0;font-size:13px;color:var(--fg)">Free-Tier Test Mode</label></div>
+  <label for="tier">Model tier</label>
+  <select id="tier"><option value="paid">Paid (best models)</option><option value="free">Free only (free variant of each model)</option><option value="router">Free router (openrouter/free for all)</option></select>
   <label>Active models</label>
   <div class="models" id="models"></div>
   <button class="btn" id="clear" type="button">Clear Chat</button>
@@ -70,18 +71,18 @@ const FREE_MODEL = "openrouter/free";
 const MAX_STEPS = 4, HISTORY_TURNS = 12;
 
 const AGENTS = {
-  manager:  { label:"Manager / Router", model:"google/gemini-2.5-flash", strength:"" },
-  research: { label:"Researcher", model:"perplexity/sonar", strength:"live web search, fact-checking, docs lookup, current events, citations",
+  manager:  { label:"Manager / Router", model:"google/gemini-2.5-flash", free:["meta-llama/llama-3.3-70b-instruct:free","google/gemini-2.0-flash-exp:free"], strength:"" },
+  research: { label:"Researcher", model:"perplexity/sonar", free:["meta-llama/llama-3.3-70b-instruct:free"], strength:"live web search, fact-checking, docs lookup, current events, citations",
     system:"You are a meticulous research specialist. Use live web search, cite sources with URLs, and separate facts from uncertainty." },
-  code:     { label:"Coder", model:"anthropic/claude-3.7-sonnet", strength:"writing, refactoring and debugging code; software architecture",
+  code:     { label:"Coder", model:"anthropic/claude-3.7-sonnet", free:["qwen/qwen3-coder:free","deepseek/deepseek-chat-v3-0324:free"], strength:"writing, refactoring and debugging code; software architecture",
     system:"You are an expert software engineer. Write clean, complete, runnable code in fenced blocks. Be concise outside the code." },
-  reason:   { label:"Reasoner", model:"deepseek/deepseek-r1", strength:"math, logic puzzles, algorithms, step-by-step problem solving, calculations",
+  reason:   { label:"Reasoner", model:"deepseek/deepseek-r1", free:["deepseek/deepseek-r1-0528:free","deepseek/deepseek-r1-distill-llama-70b:free"], strength:"math, logic puzzles, algorithms, step-by-step problem solving, calculations",
     system:"You are a rigorous reasoning specialist. Work step by step, verify your result, then state the final answer clearly." },
-  plan:     { label:"Planner / Writer", model:"google/gemini-2.5-pro", strength:"brainstorming, long-context synthesis, structured writing, project plans",
+  plan:     { label:"Planner / Writer", model:"google/gemini-2.5-pro", free:["google/gemini-2.0-flash-exp:free","meta-llama/llama-3.3-70b-instruct:free"], strength:"brainstorming, long-context synthesis, structured writing, project plans",
     system:"You are a strategic planner and writer. Synthesize inputs into clear, well-structured plans and prose." },
-  review:   { label:"Reviewer", model:"anthropic/claude-3.7-sonnet", strength:"critiquing and QA of another agent's output, finding bugs, security and logic flaws",
+  review:   { label:"Reviewer", model:"anthropic/claude-3.7-sonnet", free:["deepseek/deepseek-chat-v3-0324:free","meta-llama/llama-3.3-70b-instruct:free"], strength:"critiquing and QA of another agent's output, finding bugs, security and logic flaws",
     system:"You are a skeptical reviewer. Critique the previous steps' output, list concrete problems, then give a corrected final version." },
-  quick:    { label:"Quick Answer", model:"google/gemini-2.5-flash", strength:"simple questions, short answers, casual chat, quick rewrites",
+  quick:    { label:"Quick Answer", model:"google/gemini-2.5-flash", free:["google/gemma-3-27b-it:free","meta-llama/llama-3.3-70b-instruct:free"], strength:"simple questions, short answers, casual chat, quick rewrites",
     system:"Answer directly and briefly." }
 };
 const SPECIALISTS = Object.keys(AGENTS).filter(k => k !== "manager");
@@ -94,7 +95,24 @@ class AgentError extends Error {}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const md = s => DOMPurify.sanitize(marked.parse(s));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const modelFor = (a, free) => free ? FREE_MODEL : AGENTS[a].model;
+let freeCatalog = null;
+async function loadFreeCatalog() {
+  if (freeCatalog) return freeCatalog;
+  try {
+    const d = await (await fetch("https://openrouter.ai/api/v1/models")).json();
+    freeCatalog = new Set(d.data.map(m => m.id).filter(id => id.endsWith(":free")));
+  } catch { freeCatalog = new Set(); }
+  return freeCatalog;
+}
+function resolveFree(agent) {
+  const cat = freeCatalog || new Set();
+  const cands = [AGENTS[agent].model + ":free", ...(AGENTS[agent].free || [])];
+  for (const c of cands) if (cat.has(c)) return c;
+  for (const c of cands) { const base = c.replace(/:free$/, ""); for (const id of cat) if (id.startsWith(base)) return id; }
+  return FREE_MODEL;
+}
+// tier: "paid" | "free" (free variant of each model) | "router" (openrouter/free for all)
+const modelFor = (a, tier) => tier === "router" ? FREE_MODEL : tier === "free" ? resolveFree(a) : AGENTS[a].model;
 
 function buildManagerSystem() {
   const roster = SPECIALISTS.map(k => `- "${k}": ${AGENTS[k].strength}.`).join("\n");
@@ -206,7 +224,7 @@ async function runPipeline(key, prompt, history, mode, forcedAgent, free) {
 
 /* ---------- UI ---------- */
 function logsHTML(l) {
-  let h = `<details><summary>Agent Routing &amp; Handoff Logs</summary><p><b>Mode:</b> ${esc(l.mode)} | <b>Free-tier test mode:</b> ${l.free} | <b>Total tokens:</b> ${l.total}</p>`;
+  let h = `<details><summary>Agent Routing &amp; Handoff Logs</summary><p><b>Mode:</b> ${esc(l.mode)} | <b>Model tier:</b> ${esc(l.free)} | <b>Total tokens:</b> ${l.total}</p>`;
   if (l.manager) h += `<p><b>Manager</b> (<code>${esc(l.manager.model || "n/a")}</code>, ${l.manager.tokens} tokens): ${esc(l.manager.reasoning)}</p>`;
   l.warnings.forEach(w => h += `<div class="warn">${esc(w)}</div>`);
   l.steps.forEach((s, i) => h += `<div class="step"><b>Step ${i + 1}: ${esc(s.label)}</b> — <code>${esc(s.model)}</code> — ${s.tokens} tokens<br><i>Subtask:</i> ${esc(s.subtask)}<pre>${esc(s.output)}</pre></div>`);
@@ -223,8 +241,12 @@ function renderAll() {
   state.messages.forEach(m => addMsg(m.role, m.error ? `<span class="err">${esc(m.content)}</span>` : (m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : md(m.content)) + (m.logs ? logsHTML(m.logs) : "")));
 }
 function renderModels() {
-  const free = $("free").checked;
-  $("models").innerHTML = Object.keys(AGENTS).map(k => `${esc(AGENTS[k].label)}: <code>${esc(modelFor(k, free))}</code>`).join("<br>");
+  const tier = $("tier").value;
+  $("models").innerHTML = Object.keys(AGENTS).map(k => {
+    const m = modelFor(k, tier);
+    const note = tier === "free" && m === FREE_MODEL ? " <i>(no free variant, generic free router)</i>" : "";
+    return `${esc(AGENTS[k].label)}: <code>${esc(m)}</code>${note}`;
+  }).join("<br>");
 }
 function setMode(m) {
   state.mode = m;
@@ -246,7 +268,8 @@ async function send() {
   const pending = addMsg("assistant", "<i>Routing and running agents…</i>");
   state.busy = true; $("send").disabled = true;
   try {
-    const { answer, logs } = await runPipeline(key, prompt, history, state.mode, $("spec").value, $("free").checked);
+    if ($("tier").value === "free") await loadFreeCatalog();
+    const { answer, logs } = await runPipeline(key, prompt, history, state.mode, $("spec").value, $("tier").value);
     state.messages.push({ role: "assistant", content: answer, logs });
     pending.innerHTML = md(answer) + logsHTML(logs);
   } catch (e) {
@@ -262,7 +285,7 @@ async function send() {
 $("spec").innerHTML = SPECIALISTS.map(k => `<option value="${k}">${esc(AGENTS[k].label)}</option>`).join("");
 $("mAuto").onclick = () => setMode("Auto");
 $("mMan").onclick = () => setMode("Manual");
-$("free").onchange = renderModels;
+$("tier").onchange = async () => { if ($("tier").value === "free") { $("models").textContent = "Loading free models…"; await loadFreeCatalog(); } renderModels(); };
 $("clear").onclick = () => { state.messages = []; renderAll(); };
 $("form").onsubmit = e => { e.preventDefault(); send(); };
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
