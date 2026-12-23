@@ -721,6 +721,43 @@ def("github_pr", "List open pull requests, or read one PR with its review commen
   const [pr, rc, ic] = await Promise.all([gh(`${b}/pulls/${a.number}`), gh(`${b}/pulls/${a.number}/comments`), gh(`${b}/issues/${a.number}/comments`)]);
   return clip(`#${pr.number} ${pr.title}\n${pr.body || ""}\n\nReview comments:\n` + rc.map(c => `${c.path}:${c.line || ""} @${c.user.login}: ${c.body}`).join("\n") + "\n\nDiscussion:\n" + ic.map(c => `@${c.user.login}: ${c.body}`).join("\n"), TOOL_OUT);
 });
+const needGh = () => { if (W.ws.type !== "github") throw new Error("Only available for GitHub workspaces."); };
+const repoBase = () => `/repos/${W.ws.owner}/${W.ws.repo}`;
+def("github_issues", "List issues, or read one issue with its comments (GitHub workspaces only).", { number:{ type:"integer" }, state:{ type:"string", enum:["open", "closed", "all"] } }, [], async a => {
+  needWs(); needGh(); const b = repoBase();
+  if (!a.number) return (await gh(`${b}/issues?state=${a.state || "open"}&per_page=30`)).filter(i => !i.pull_request).map(i => `#${i.number} ${i.title} [${(i.labels || []).map(l => l.name).join(",")}]`).join("\n") || "No issues.";
+  const [i, c] = await Promise.all([gh(`${b}/issues/${a.number}`), gh(`${b}/issues/${a.number}/comments`)]);
+  return clip(`#${i.number} ${i.title} (${i.state})\n${i.body || ""}\n\nComments:\n` + c.map(x => `@${x.user.login}: ${x.body}`).join("\n\n"), TOOL_OUT);
+});
+def("create_issue", "Create a GitHub issue. Needs user approval.", { title:{ type:"string" }, body:{ type:"string" }, labels:{ type:"array", items:{ type:"string" } } }, ["title"], async a => {
+  needWs(); needGh(); if (!(await approve("Create GitHub issue", `${a.title}\n\n${a.body || ""}`))) return "The user denied this.";
+  const i = await gh(`${repoBase()}/issues`, { method:"POST", body:{ title:a.title, body:a.body || "", labels:a.labels } }); return `Created issue #${i.number}: ${i.html_url}`;
+});
+def("comment_issue", "Comment on an issue or pull request. Needs user approval.", { number:{ type:"integer" }, body:{ type:"string" } }, ["number", "body"], async a => {
+  needWs(); needGh(); if (!(await approve(`Comment on #${a.number}`, a.body))) return "The user denied this.";
+  const c = await gh(`${repoBase()}/issues/${a.number}/comments`, { method:"POST", body:{ body:a.body } }); return "Comment posted: " + c.html_url;
+});
+def("create_repo", "Create a new GitHub repository under the user's account and open it as the workspace so files can be scaffolded with write_file. Needs user approval.", { name:{ type:"string" }, description:{ type:"string" }, private:{ type:"boolean", description:"Defaults to true" } }, ["name"], async a => {
+  if (!(await approve("Create GitHub repository", `${a.name} (${a.private === false ? "public" : "private"})\n${a.description || ""}`))) return "The user denied this.";
+  const r = await gh("/user/repos", { method:"POST", body:{ name:a.name, description:a.description || "", private:a.private !== false, auto_init:true } });
+  repoCache = null; const [o, n] = r.full_name.split("/"), br = r.default_branch || "main"; let err;
+  for (let i = 0; i < 4; i++) { try { await W.open(new GHWorkspace(o, n, br)); S.lastWs = { t:"gh", owner:o, repo:n, branch:br }; saveS(false); return `Created ${r.html_url} and opened it as the workspace. Stage the project files with write_file; the user will commit them.`; } catch (e) { err = e; await sleep(1500); } }
+  return `Repository created (${r.html_url}) but could not be opened yet: ${err?.message}`;
+});
+def("pages", "Check GitHub Pages status and the latest build, or enable Pages for the current branch (needs approval).", { action:{ type:"string", enum:["status", "enable"] } }, [], async a => {
+  needWs(); needGh(); const b = repoBase();
+  if (a.action === "enable") {
+    if (!(await approve("Enable GitHub Pages", `Publish branch ${W.ws.branch} (root) of ${W.ws.label}`))) return "The user denied this.";
+    try { const p = await gh(`${b}/pages`, { method:"POST", body:{ source:{ branch:W.ws.branch, path:"/" } } }); return "Pages enabled: " + (p.html_url || "pending first build"); } catch (e) { return "Could not enable Pages: " + e.message; }
+  }
+  try { const p = await gh(`${b}/pages`); let t = `Pages: ${p.status || "enabled"} at ${p.html_url}\nSource: ${p.source?.branch}${p.source?.path || ""}`; try { const l = await gh(`${b}/pages/builds/latest`); t += `\nLatest build: ${l.status}${l.error?.message ? " - " + l.error.message : ""}`; } catch {} return t; }
+  catch (e) { return "Pages is not enabled or not accessible: " + e.message; }
+});
+def("deployments", "List recent deployments with their latest status.", { n:{ type:"integer" } }, [], async a => {
+  needWs(); needGh(); const b = repoBase(); const d = await gh(`${b}/deployments?per_page=${Math.min(a.n || 5, 10)}`); if (!d.length) return "No deployments.";
+  const out = []; for (const x of d) { let st = "unknown"; try { st = (await gh(`${b}/deployments/${x.id}/statuses?per_page=1`))[0]?.state || "pending"; } catch {} out.push(`${x.id} ${x.environment} ref=${x.ref} ${x.created_at.slice(0, 10)} ${st}`); }
+  return out.join("\n");
+});
 def("run_tests", "Commit staged changes to an agent branch, run a GitHub Actions workflow there, wait, and return the results and failure details. Requires a workflow with a workflow_dispatch trigger. Needs user approval.", { workflow:{ type:"string", description:"Workflow file name or name; defaults to the first test/CI workflow" } }, [], async (a, ctx) => {
   needWs(); if (W.ws.type !== "github") throw new Error("run_tests only works for GitHub workspaces (it uses GitHub Actions). Local folders cannot run commands from the browser.");
   if (!S.autoTests && !(await approve("Run tests on GitHub Actions", `Commit ${W.overlay.size} staged change(s) to an agent branch and run a workflow.`))) return "The user denied the test run.";
@@ -756,6 +793,7 @@ def("research", "Ask the live web-search researcher a question (current docs, li
 def("remember", "Save a durable fact worth remembering across sessions (architecture decisions, conventions, how to run things).", { note:{ type:"string" } }, ["note"], async a => addMemory(a.note) ? "Saved to memory." : "Already in memory.");
 def("submit_plan", "Submit a step-by-step implementation plan for user approval. Use this when planning mode is on, instead of editing.", { plan:{ type:"string", description:"Markdown plan" } }, ["plan"], async () => "Plan submitted.", { planOnly:true });
 
+for (const n of ["github_issues", "create_issue", "comment_issue", "pages", "deployments"]) T[n].gh = true;
 function toolSpecs(planMode, mcp) {
   const l = Object.values(T).filter(t => !(t.gh && W.ws?.type !== "github") && !(planMode && t.write) && !(!planMode && t.planOnly) && !(planMode && t.spec.function.name === "run_tests")).map(t => t.spec);
   return [...l, ...mcp.map(m => ({ type:"function", function:{ name:m.name, description:(m.tool.description || m.tool.name).slice(0, 500), parameters:m.tool.inputSchema || { type:"object", properties:{} } } }))];
@@ -903,7 +941,7 @@ async function runChat(am, text, hist, signal) {
 
 /* ============================== AGENT LOOP ============================== */
 function agentSystem(planMode, plan) {
-  const ws = W.ws; const where = ws.type === "github" ? `GitHub repository ${ws.owner}/${ws.repo}, branch ${ws.branch}` : `local folder "${ws.label}"`;
+  const ws = W.ws; const where = !ws ? "no workspace yet (use create_repo to start a new project, or ask the user to open one)" : ws.type === "github" ? `GitHub repository ${ws.owner}/${ws.repo}, branch ${ws.branch}` : `local folder "${ws.label}"`;
   const tree = W.allPaths().filter(p => !/package-lock|yarn\.lock|pnpm-lock/.test(p)); const shown = tree.slice(0, 300).join("\n") + (tree.length > 300 ? `\n...${tree.length - 300} more files (use list_files or search)` : "");
   return `You are an autonomous software engineering agent working in: ${where}.
 Work in a loop: explore with tools, make changes, verify, and finish with a short summary.
@@ -911,8 +949,8 @@ Work in a loop: explore with tools, make changes, verify, and finish with a shor
 - Prefer edit_file with a small exact snippet over rewriting whole files. When you write a file, provide the complete content, never placeholders or "rest unchanged".
 - Match the existing code style and conventions. Keep changes minimal and focused.
 - All edits are staged for the user to review; nothing is written to disk or GitHub until they apply it.
-- ${ws.type === "github" ? "Use run_tests after changes: it runs the repo's GitHub Actions workflow and returns failures. Read the failure, fix the cause, and run again until it passes." : "This is a local folder: commands cannot be run from the browser, so reason carefully about correctness and tell the user how to verify."}
-- ${ws.type === "github" ? "Use git_log and git_show to investigate history, and github_pr to read pull request feedback." : "Git history tools are unavailable for local folders."}
+- ${ws?.type === "github" ? "Use run_tests after changes: it runs the repo's GitHub Actions workflow and returns failures. Read the failure, fix the cause, and run again until it passes." : "This is a local folder: commands cannot be run from the browser, so reason carefully about correctness and tell the user how to verify."}
+- ${ws?.type === "github" ? "Use git_log and git_show to investigate history, github_pr and github_issues to read pull requests and issues, deployments and pages to check deploys, and create_issue or comment_issue when asked." : "Git history, issue and deploy tools are unavailable without a GitHub workspace."}
 - Use research for current library docs or error messages instead of guessing. Use remember for durable project facts.
 ${planMode ? "\nPLANNING MODE: do not modify files. Explore as needed, then call submit_plan with a clear numbered plan (files to change, approach, risks, how to verify)." : ""}${plan ? `\nThe user approved this plan. Implement it now:\n${plan}\n` : ""}
 ${contextBlock()}
@@ -968,7 +1006,7 @@ async function runAgent(am, text, hist, signal, plan = null) {
 /* ============================== SEND ============================== */
 async function startRun(text, { plan = null } = {}) {
   if (!getKey()) { toast("Add your OpenRouter API key in Settings"); openSettings("general"); return; }
-  if (S.mode === "agent" && !W.ws) { toast("Open a workspace first"); openWorkspace(); return; }
+  if (S.mode === "agent" && !W.ws && !LS.get("ar_gh")) { toast("Open a workspace first"); openWorkspace(); return; }
   const hist = buildHistory();
   const um = { id:uid(), role:"user", content:text }; sess.messages.push(um);
   if (sess.title === "New chat") sess.title = text.slice(0, 56);
@@ -1027,7 +1065,7 @@ function renderSettings() {
     <div class="list">${MEM.map(m => `<div class="li"><span title="${esc(m.text)}">${esc(m.text)}</span><button class="btn ghost sm" data-delmem="${m.id}">${ico("trash", 14)}</button></div>`).join("") || `<div class="mut small">Nothing saved yet.</div>`}</div>
     <div style="display:flex;gap:8px"><input type="text" id="memIn" placeholder="Add a note"><button class="btn" id="memAdd">Add</button></div>`;
   else if (setTab === "github") { const has = !!LS.get("ar_gh"); h = `
-    <div class="row"><label class="l" for="sGh">GitHub personal access token</label><input type="password" id="sGh" value="${esc(LS.get("ar_gh") || "")}" placeholder="github_pat_..." autocomplete="off"><div class="hint">Needed for private repos, committing, pull requests and running tests. Use a fine-grained token with repository permissions: Contents (read/write), Pull requests (read/write), Actions (read/write), Metadata (read). Saved in this browser only.</div></div>
+    <div class="row"><label class="l" for="sGh">GitHub personal access token</label><input type="password" id="sGh" value="${esc(LS.get("ar_gh") || "")}" placeholder="github_pat_..." autocomplete="off"><div class="hint">Needed for private repos, committing, pull requests and running tests. Use a fine-grained token with: Contents, Pull requests, Actions, Issues and Pages (read/write), Deployments and Metadata (read), plus repository creation if you want the agent to create repos. Administration, Secrets and Variables are not needed. Saved in this browser only.</div></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="ghVerify">Verify token</button><span class="mut small" id="ghStatus">${has ? "Token saved." : "No token."}</span></div>`; }
   else if (setTab === "mcp") h = `
     <div class="hint" style="margin:0 0 10px">Connect remote MCP servers (Streamable HTTP) so the agent can use tools like Linear, Sentry or a database. The server must allow requests from the browser (CORS).</div>
