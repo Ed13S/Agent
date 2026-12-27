@@ -1,5 +1,7 @@
 # Agent Router
 
+**Open it here: <https://ed13s.github.io/Agent/>**
+
 Chat with a team of AI models, or let an agent work directly on your code. A manager picks the best model for each task, and the agent can read, edit and ship changes to your GitHub repositories or a folder on your computer.
 
 ## Chat mode
