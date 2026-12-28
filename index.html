@@ -77,6 +77,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relati
 .md table{border-collapse:collapse}.md th,.md td{border:1px solid var(--bd);padding:5px 10px}
 .md blockquote{margin:.6em 0;padding-left:12px;border-left:3px solid var(--bd);color:var(--mut)}
 .hljs{background:transparent!important}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.thumbs div{position:relative}.thumbs img{height:54px;border-radius:8px;border:1px solid var(--bd);display:block}
+.thumbs button{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:1px solid var(--bd);background:var(--panel);color:var(--mut);display:flex;align-items:center;justify-content:center;padding:0}
+.bimgs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.bimgs img{height:64px;border-radius:8px;border:1px solid var(--bd)}
 .copy{position:absolute;top:7px;right:7px;border:1px solid var(--bd);background:var(--panel);color:var(--mut);border-radius:6px;padding:3px 5px;display:flex;opacity:0}
 .md pre:hover .copy{opacity:1}
 .typing{display:inline-flex;gap:4px;padding:6px 0}
@@ -185,11 +189,13 @@ select:focus,input:focus,textarea.f:focus{border-color:var(--acc)}
     </div>
     <div class="composer-wrap">
       <div class="composer">
+        <div class="thumbs" id="thumbs" hidden></div>
         <textarea id="input" rows="1" placeholder="Message the router. Use @research, @code, @reason, @plan, @review or @quick to pick a specialist."></textarea>
         <div class="comp-row">
           <div class="seg" id="modeSeg"><button data-m="chat">Chat</button><button data-m="agent">Agent</button></div>
           <select class="sel" id="routeSel" title="Routing"></select>
           <label class="tog" id="planTog" hidden><input type="checkbox" id="planFirst">Plan first</label>
+          <button class="ib" id="attachBtn" title="Attach an image" data-i="image"></button><input type="file" id="fileIn" accept="image/*" multiple hidden>
           <div class="grow"></div>
           <span class="mut small" id="status"></span>
           <button class="send" id="send" title="Send"></button>
@@ -241,6 +247,7 @@ const OR_BASE = "https://openrouter.ai/api/v1";
 const FREE_MODEL = "openrouter/free";
 const GOOGLE_CLIENT_ID = "449633625176-4plpfo2vtcejpivs7sk7ob5n90mgrj0c.apps.googleusercontent.com";
 const G_SCOPE = "openid email profile https://www.googleapis.com/auth/drive.appdata";
+const DESK = window.desktop || null;
 const MAX_STEPS = 4, HIST_CHARS = 120000, AGENT_ITERS = 30, TOOL_OUT = 24000;
 
 const AGENTS = {
@@ -298,6 +305,7 @@ const ICONS = {
   copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>',
   wrench:'<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>',
   branch:'<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 01-9 9"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/>'
 };
 const ico = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ""}</svg>`;
@@ -328,7 +336,7 @@ const idb = (() => {
 const kvGet = async (k, d) => { try { const v = await idb.get("kv", k); return v === undefined ? d : v; } catch { return d; } };
 const kvSet = (k, v) => idb.put("kv", v, k).catch(() => {});
 
-const DEF = { theme:"system", free:false, maxTokens:16000, models:{}, rules:"", autoTests:false, autoMcp:false, planFirst:false, mode:"chat", route:"auto", mcp:[], lastWs:null, sideOpen:true, _ts:0 };
+const DEF = { theme:"system", free:false, maxTokens:16000, models:{}, rules:"", autoTests:false, autoMcp:false, autoApply:true, docker:"", planFirst:false, mode:"chat", route:"auto", mcp:[], lastWs:null, sideOpen:true, _ts:0 };
 let S = { ...DEF, ...(() => { try { return JSON.parse(LS.get("ar_settings") || "{}"); } catch { return {}; } })() };
 const saveS = (sync = true) => { LS.set("ar_settings", JSON.stringify(S)); if (sync) { S._ts = Date.now(); touchSync(); } };
 const getKey = () => LS.get("ar_key") || "";
@@ -339,7 +347,7 @@ async function loadCatalog() {
   try {
     const c = await kvGet("catalog", null);
     let list = c && Date.now() - c.t < 12 * 3600e3 ? c.list : null;
-    if (!list) { const d = await (await fetch(OR_BASE + "/models")).json(); list = d.data.map(m => ({ id:m.id, created:m.created || 0, context_length:m.context_length, top_provider:m.top_provider })); kvSet("catalog", { t:Date.now(), list }); }
+    if (!list) { const d = await (await fetch(OR_BASE + "/models")).json(); list = d.data.map(m => ({ id:m.id, created:m.created || 0, context_length:m.context_length, top_provider:m.top_provider, arch:m.architecture?.input_modalities })); kvSet("catalog", { t:Date.now(), list }); }
     catalog = new Map(list.map(m => [m.id, m]));
   } catch { /* offline: fallbacks are used */ }
   $("modelList").innerHTML = [...catalog.keys()].sort().map(i => `<option value="${esc(i)}">`).join("");
@@ -349,6 +357,22 @@ function pickLatest(re) { let best = null; for (const m of catalog.values()) { i
 function autoModel(a) { return pickLatest(AGENTS[a].pick) || AGENTS[a].fallback; }
 function resolveModel(a) { if (S.free) return FREE_MODEL; return (S.models[a] || "").trim() || autoModel(a); }
 function clampTokens(model, want) { const m = catalog.get(model); const cap = m?.top_provider?.max_completion_tokens ?? (m?.context_length ? Math.floor(m.context_length / 2) : null); return cap ? Math.min(want, cap) : want; }
+
+/* ============================== IMAGES ============================== */
+let pendingImages = [];
+function visionOk(model) { if (model === FREE_MODEL) return false; const m = catalog.get(model); return !m?.arch || m.arch.includes("image"); }
+function userContent(text, imgs, model) {
+  if (!imgs?.length) return text;
+  if (!visionOk(model)) return text + "\n\n[Attached image(s) omitted: the selected model cannot view images.]";
+  return [{ type:"text", text }, ...imgs.map(u => ({ type:"image_url", image_url:{ url:u } }))];
+}
+function addImage(file) {
+  if (!file || !file.type.startsWith("image/") || pendingImages.length >= 4) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => { const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); pendingImages.push(c.toDataURL("image/jpeg", 0.82)); URL.revokeObjectURL(url); renderThumbs(); };
+  img.src = url;
+}
+function renderThumbs() { const t = $("thumbs"); t.hidden = !pendingImages.length; t.innerHTML = pendingImages.map((u, i) => `<div><img src="${u}" alt=""><button data-rm="${i}" title="Remove">${ico("x", 11)}</button></div>`).join(""); }
 
 /* ============================== OPENROUTER ============================== */
 async function httpError(resp, model) {
@@ -446,6 +470,16 @@ class LocalWorkspace {
   async readText(p) { const [d, n] = await this.dirFor(p, false); const f = await (await d.getFileHandle(n)).getFile(); if (f.size > 1.5e6) throw new Error("File too large (" + f.size + " bytes)"); return f.text(); }
   async writeText(p, c) { const [d, n] = await this.dirFor(p, true); const w = await (await d.getFileHandle(n, { create:true })).createWritable(); await w.write(c); await w.close(); }
   async remove(p) { const [d, n] = await this.dirFor(p, false); await d.removeEntry(n); }
+}
+
+class NativeWorkspace {
+  constructor(root, name) { this.type = "local"; this.native = true; this.root = root; this.name = name; }
+  get key() { return "native:" + this.root; }
+  get label() { return this.name; }
+  async listPaths() { return new Map((await DESK.list(this.root)).map(p => [p, {}])); }
+  readText(p) { return DESK.read(this.root, p); }
+  writeText(p, c) { return DESK.write(this.root, p, c); }
+  remove(p) { return DESK.remove(this.root, p); }
 }
 
 const BIN_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tar|woff2?|ttf|otf|mp[34]|mov|wasm|so|dll|exe|bin|map|min\.js|min\.css|lock)$/i;
@@ -593,7 +627,7 @@ async function ghCommit({ message, newBranch, openPR }) {
   return { sha:c.sha, branch:target, prUrl, base:prevBranch };
 }
 async function localApply(label) {
-  const ws = W.ws; const perm = await ws.handle.requestPermission?.({ mode:"readwrite" }); if (perm && perm !== "granted") throw new AgentError("Write permission to the folder was denied.");
+  const ws = W.ws; const perm = ws.native ? "granted" : await ws.handle.requestPermission?.({ mode:"readwrite" }); if (perm && perm !== "granted") throw new AgentError("Write permission to the folder was denied.");
   const changes = changeList();
   const cp = { id:uid(), time:Date.now(), ws:ws.key, label:label || `${changes.length} file(s)`, files:changes.map(c => ({ path:c.path, before:c.orig })) };
   await idb.put("checkpoints", cp);
@@ -605,7 +639,7 @@ async function localApply(label) {
 }
 async function restoreCheckpoint(id) {
   const cp = await idb.get("checkpoints", id); if (!cp || !W.ws || W.ws.key !== cp.ws) return toast("Open the matching folder first");
-  const perm = await W.ws.handle.requestPermission?.({ mode:"readwrite" }); if (perm && perm !== "granted") return toast("Permission denied");
+  const perm = W.ws.native ? "granted" : await W.ws.handle.requestPermission?.({ mode:"readwrite" }); if (perm && perm !== "granted") return toast("Permission denied");
   for (const f of cp.files) {
     if (f.before === null) { try { await W.ws.remove(f.path); } catch {} W.paths.delete(f.path); W.cache.delete(f.path); }
     else { await W.ws.writeText(f.path, f.before); W.paths.set(f.path, {}); W.cache.set(f.path, f.before); }
@@ -705,22 +739,75 @@ def("edit_file", "Replace an exact snippet in a file. old_text must match exactl
   await W.stage(a.path, a.replace_all ? t.split(o).join(n) : t.replace(o, () => n)); return `Edited ${normPath(a.path)} (${cnt} replacement${cnt > 1 ? "s" : ""}).`;
 }, { write:true });
 def("delete_file", "Stage a file deletion.", { path:{ type:"string" } }, ["path"], async a => { needWs(); await W.read(a.path); await W.stage(a.path, null); return "Staged deletion: " + normPath(a.path); }, { write:true });
-def("git_log", "Recent commits (GitHub workspaces only), optionally for one path.", { path:{ type:"string" }, n:{ type:"integer" } }, [], async a => {
-  needWs(); if (W.ws.type !== "github") throw new Error("Git history is only available for GitHub workspaces.");
+def("git_log", "Recent commits, optionally for one path (GitHub repositories, or local folders in the desktop app).", { path:{ type:"string" }, n:{ type:"integer" } }, [], async a => {
+  needWs();
+  if (W.ws.type === "local") { if (!(DESK && W.ws.native)) throw new Error("Git history for local folders needs the desktop app."); return (await DESK.git(W.ws.root, ["log", "--date=short", "--format=%h %ad %an: %s", "-n" + Math.min(a.n || 10, 50), ...(a.path ? ["--", normPath(a.path)] : [])])).out || "No commits."; }
   const l = await gh(`/repos/${W.ws.owner}/${W.ws.repo}/commits?sha=${W.ws.commitSha}&per_page=${Math.min(a.n || 10, 50)}${a.path ? "&path=" + encodeURIComponent(normPath(a.path)) : ""}`);
   return l.map(c => `${c.sha.slice(0, 8)} ${c.commit.author.date.slice(0, 10)} ${c.commit.author.name}: ${c.commit.message.split("\n")[0]}`).join("\n");
 });
-def("git_show", "Show a commit's message and per-file patches (GitHub workspaces only).", { sha:{ type:"string" } }, ["sha"], async a => {
-  needWs(); if (W.ws.type !== "github") throw new Error("Git history is only available for GitHub workspaces.");
+def("git_show", "Show a commit's message and patches (GitHub repositories, or local folders in the desktop app).", { sha:{ type:"string" } }, ["sha"], async a => {
+  needWs();
+  if (W.ws.type === "local") { if (!(DESK && W.ws.native)) throw new Error("Git history for local folders needs the desktop app."); return clip((await DESK.git(W.ws.root, ["show", "--stat", "--patch", "--format=%H%n%an %ad%n%s%n%b", String(a.sha)])).out, TOOL_OUT); }
   const c = await gh(`/repos/${W.ws.owner}/${W.ws.repo}/commits/${a.sha}`);
   return clip(`${c.sha}\n${c.commit.message}\n\n` + (c.files || []).map(f => `--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${clip(f.patch || "", 4000)}`).join("\n\n"), TOOL_OUT);
 });
+def("git_diff", "Show uncommitted changes in the local folder (desktop app).", { path:{ type:"string" }, staged:{ type:"boolean" } }, [], async a => {
+  needDeskLocal(); return clip((await DESK.git(W.ws.root, ["diff", ...(a.staged ? ["--cached"] : []), ...(a.path ? ["--", normPath(a.path)] : [])])).out || "No changes.", TOOL_OUT);
+}, { desk:"local" });
+def("git_status", "Show the git status of the local folder (desktop app).", {}, [], async () => { needDeskLocal(); return (await DESK.git(W.ws.root, ["status", "--short", "--branch"])).out || "Clean."; }, { desk:"local" });
 def("github_pr", "List open pull requests, or read one PR with its review comments (GitHub workspaces only).", { number:{ type:"integer" } }, [], async a => {
   needWs(); if (W.ws.type !== "github") throw new Error("Only available for GitHub workspaces."); const b = `/repos/${W.ws.owner}/${W.ws.repo}`;
   if (!a.number) return (await gh(`${b}/pulls?state=open&per_page=20`)).map(p => `#${p.number} ${p.title} (${p.head.ref})`).join("\n") || "No open PRs.";
   const [pr, rc, ic] = await Promise.all([gh(`${b}/pulls/${a.number}`), gh(`${b}/pulls/${a.number}/comments`), gh(`${b}/issues/${a.number}/comments`)]);
   return clip(`#${pr.number} ${pr.title}\n${pr.body || ""}\n\nReview comments:\n` + rc.map(c => `${c.path}:${c.line || ""} @${c.user.login}: ${c.body}`).join("\n") + "\n\nDiscussion:\n" + ic.map(c => `@${c.user.login}: ${c.body}`).join("\n"), TOOL_OUT);
 });
+const needDeskLocal = () => { needWs(); if (!DESK || !W.ws.native) throw new Error("This tool needs the desktop app with a local folder open."); };
+async function syncToDisk() {
+  if (!W.overlay.size) return;
+  if (S.autoApply === false && !(await approve("Write staged changes to disk", `${W.overlay.size} file(s) must be written to the folder before commands can see them.`))) throw new Error("Staged changes were not written to disk, so commands would run on the old files.");
+  await localApply("Agent edits"); renderChanges();
+}
+const cmdChunks = new Map();
+if (DESK) DESK.onChunk(d => { const it = cmdChunks.get(d.callId); if (it) { it.item.note = d.text.trim().split("\n").pop().slice(0, 80); schedule(it.msg); } });
+async function refreshAfterCmd() { try { W.paths = await W.ws.listPaths(); W.cache = new Map(); W.index = null; W.indexing = null; } catch {} }
+async function runCmd(command, timeout, ctx) {
+  const callId = uid(); cmdChunks.set(callId, ctx);
+  try {
+    const r = await DESK.run({ root:W.ws.root, command, timeout, docker:S.docker || "", callId });
+    if (r.denied || r.blocked) return r.out;
+    await refreshAfterCmd();
+    return `exit code ${r.code}${r.timedOut ? " (timed out)" : ""}\n${r.out}`;
+  } finally { cmdChunks.delete(callId); }
+}
+async function projectCommands() {
+  const has = p => W.exists(p), all = [...W.paths.keys()]; let pkg = null;
+  if (has("package.json")) { try { pkg = JSON.parse(await W.read("package.json")); } catch {} }
+  const py = all.some(p => p.endsWith(".py"));
+  const test = pkg?.scripts?.test ? "npm test --silent" : (has("pytest.ini") || has("pyproject.toml") || all.some(p => /(^|\/)test_[^/]*\.py$/.test(p))) ? "python3 -m pytest -q" : has("go.mod") ? "go test ./..." : has("Cargo.toml") ? "cargo test" : null;
+  const check = has("tsconfig.json") ? "npx --no-install tsc --noEmit --pretty false" : pkg?.scripts?.lint ? "npm run lint --silent" : has("go.mod") ? "go vet ./..." : has("Cargo.toml") ? "cargo check --message-format short" : py ? "python3 -m compileall -q ." : null;
+  return { test, check };
+}
+async function localTests(a, ctx) {
+  needDeskLocal(); await syncToDisk(); const cmd = a.command || (await projectCommands()).test;
+  if (!cmd) return "No test command was detected. Pass the command explicitly.";
+  return runCmd(cmd, 600, ctx);
+}
+def("run_command", "Run a shell command in the workspace folder (desktop app). Tests, builds, linters and read-only git run automatically; anything else asks the user in a native dialog. Set background=true for long-running processes such as dev servers, then use command_output and stop_command. Staged edits are written to disk first.", { command:{ type:"string" }, timeout_seconds:{ type:"integer" }, background:{ type:"boolean" } }, ["command"], async (a, ctx) => {
+  needDeskLocal(); await syncToDisk();
+  if (a.background) { const r = await DESK.bgStart({ root:W.ws.root, command:a.command, docker:S.docker || "" }); return r.denied || r.blocked ? r.out : `Started background process ${r.id} (${r.running ? "running" : "already exited"}). Output so far:\n${r.out}`; }
+  return runCmd(a.command, a.timeout_seconds, ctx);
+}, { desk:"local" });
+def("command_output", "Read recent output of a background process started with run_command.", { id:{ type:"string" } }, ["id"], async a => { needDeskLocal(); const r = await DESK.bgOut(a.id); return `${r.running ? "running" : "exited"}\n${r.out}`; }, { desk:"local" });
+def("stop_command", "Stop a background process.", { id:{ type:"string" } }, ["id"], async a => { needDeskLocal(); await DESK.bgStop(a.id); return "Stopped " + a.id; }, { desk:"local" });
+def("diagnostics", "Type-check or lint the project and return the errors (desktop app). Use it after editing to catch type errors and missing imports.", {}, [], async (a, ctx) => {
+  needDeskLocal(); await syncToDisk(); const { check } = await projectCommands(); if (!check) return "No type checker or linter was detected for this project."; return runCmd(check, 300, ctx);
+}, { desk:"local" });
+def("browser", "Control a headless browser (desktop app): open a URL such as the local dev server, take a screenshot, read the page text and console messages, click, type, or run JavaScript. Use it to check that frontend work renders and behaves correctly.", { action:{ type:"string", enum:["open", "screenshot", "text", "console", "click", "type", "eval", "close"] }, url:{ type:"string" }, selector:{ type:"string" }, text:{ type:"string" }, code:{ type:"string" }, wait_ms:{ type:"integer" } }, ["action"], async a => {
+  if (!DESK) throw new Error("The browser tool needs the desktop app.");
+  const r = await DESK.browser(a);
+  if (r.image) { if (visionOk(resolveModel("code"))) return { text:r.text || "Screenshot attached.", image:r.image }; return `${r.text}\n(The current model cannot view images, so the page text follows.)\n${r.pageText || ""}`; }
+  return r.text;
+}, { desk:"any" });
 const needGh = () => { if (W.ws.type !== "github") throw new Error("Only available for GitHub workspaces."); };
 const repoBase = () => `/repos/${W.ws.owner}/${W.ws.repo}`;
 def("github_issues", "List issues, or read one issue with its comments (GitHub workspaces only).", { number:{ type:"integer" }, state:{ type:"string", enum:["open", "closed", "all"] } }, [], async a => {
@@ -758,8 +845,8 @@ def("deployments", "List recent deployments with their latest status.", { n:{ ty
   const out = []; for (const x of d) { let st = "unknown"; try { st = (await gh(`${b}/deployments/${x.id}/statuses?per_page=1`))[0]?.state || "pending"; } catch {} out.push(`${x.id} ${x.environment} ref=${x.ref} ${x.created_at.slice(0, 10)} ${st}`); }
   return out.join("\n");
 });
-def("run_tests", "Commit staged changes to an agent branch, run a GitHub Actions workflow there, wait, and return the results and failure details. Requires a workflow with a workflow_dispatch trigger. Needs user approval.", { workflow:{ type:"string", description:"Workflow file name or name; defaults to the first test/CI workflow" } }, [], async (a, ctx) => {
-  needWs(); if (W.ws.type !== "github") throw new Error("run_tests only works for GitHub workspaces (it uses GitHub Actions). Local folders cannot run commands from the browser.");
+def("run_tests", "Run the project's tests and return failures. GitHub: commits staged changes to an agent branch and runs a GitHub Actions workflow (needs a workflow_dispatch trigger and user approval). Desktop local folder: runs the detected test command on disk.", { workflow:{ type:"string", description:"GitHub: workflow file name or name; defaults to the first test/CI workflow" }, command:{ type:"string", description:"Local folder (desktop): test command to run; auto-detected if omitted" } }, [], async (a, ctx) => {
+  needWs(); if (W.ws.type === "local") { if (!(DESK && W.ws.native)) throw new Error("Running tests on a local folder needs the desktop app. Open a GitHub repository instead."); return localTests(a, ctx); }
   if (!S.autoTests && !(await approve("Run tests on GitHub Actions", `Commit ${W.overlay.size} staged change(s) to an agent branch and run a workflow.`))) return "The user denied the test run.";
   let ws = W.ws; const base = `/repos/${ws.owner}/${ws.repo}`;
   if (W.overlay.size) { const r = await ghCommit({ message:"Agent changes for test run", newBranch: ws.branch.startsWith("agent/") ? null : "agent/" + new Date().toISOString().replace(/\D/g, "").slice(2, 14), openPR:false }); ws = W.ws; ctx.item.note = `Committed to ${r.branch}`; }
@@ -786,7 +873,7 @@ def("run_tests", "Commit staged changes to an agent branch, run a GitHub Actions
     try { const c = new AbortController(); setTimeout(() => c.abort(), 20000); const txt = await gh(`${base}/actions/jobs/${j.id}/logs`, { raw:true, signal:c.signal }); out += "  log tail:\n" + txt.slice(-6000) + "\n"; } catch { out += "  (full logs not retrievable from the browser; see the run URL)\n"; }
   }
   return clip(out, TOOL_OUT);
-}, { gh:true });
+}, { hideWebLocal:true });
 def("research", "Ask the live web-search researcher a question (current docs, library APIs, error messages). Use this instead of guessing about recent library versions.", { question:{ type:"string" } }, ["question"], async (a, ctx) => {
   const r = await orChat({ model:resolveModel("research"), messages:[{ role:"system", content:AGENTS.research.system }, { role:"user", content:a.question }], maxTokens:4000, signal:ctx.signal }); return clip(r.content, TOOL_OUT);
 });
@@ -795,7 +882,7 @@ def("submit_plan", "Submit a step-by-step implementation plan for user approval.
 
 for (const n of ["github_issues", "create_issue", "comment_issue", "pages", "deployments"]) T[n].gh = true;
 function toolSpecs(planMode, mcp) {
-  const l = Object.values(T).filter(t => !(t.gh && W.ws?.type !== "github") && !(planMode && t.write) && !(!planMode && t.planOnly) && !(planMode && t.spec.function.name === "run_tests")).map(t => t.spec);
+  const l = Object.values(T).filter(t => !(t.gh && W.ws?.type !== "github") && !(t.desk === "local" && !(DESK && W.ws?.native)) && !(t.desk === "any" && !DESK) && !(t.hideWebLocal && !DESK && W.ws?.type === "local") && !(planMode && t.write) && !(!planMode && t.planOnly) && !(planMode && t.spec.function.name === "run_tests")).map(t => t.spec);
   return [...l, ...mcp.map(m => ({ type:"function", function:{ name:m.name, description:(m.tool.description || m.tool.name).slice(0, 500), parameters:m.tool.inputSchema || { type:"object", properties:{} } } }))];
 }
 const argSummary = a => { try { const s = Object.entries(a).map(([k, v]) => `${k}=${typeof v === "string" ? JSON.stringify(v.slice(0, 50)) : v}`).join(", "); return s.slice(0, 140); } catch { return ""; } };
@@ -848,7 +935,7 @@ function draw(m) {
     $("empty").hidden = true;
   }
   const near = $("chat").scrollHeight - $("chat").scrollTop - $("chat").clientHeight < 140;
-  if (m.role === "user") el.firstChild.textContent = m.content;
+  if (m.role === "user") { el.firstChild.textContent = m.content; if (m.images?.length) el.firstChild.insertAdjacentHTML("beforeend", `<div class="bimgs">${m.images.map(u => `<img src="${u}" alt="">`).join("")}</div>`); }
   else {
     const body = el.querySelector(".body");
     if (m.content) mdInto(body, m.content); else if (m.pending && !(m.trace || []).length) { body._h = null; body.innerHTML = `<span class="typing"><i></i><i></i><i></i></span>`; } else { body._h = null; body.innerHTML = ""; }
@@ -907,13 +994,13 @@ function parsePlan(raw) {
   if (!Array.isArray(j.steps) || !j.steps.length) throw new Error("Plan has no steps.");
   return { steps:j.steps.slice(0, MAX_STEPS).map(s => { const agent = String(s.agent || "").toLowerCase().trim(), subtask = String(s.subtask || "").trim(); if (!SPECIALISTS.includes(agent) || !subtask) throw new Error("Invalid step"); return { agent, subtask }; }), reasoning:String(j.reasoning || "") };
 }
-function stepMessages(agent, original, subtask, prior, hist) {
+function stepMessages(agent, original, subtask, prior, hist, imgs, model) {
   const parts = [`<original_request>\n${original}\n</original_request>`];
   if (prior.length) parts.push("<previous_steps>\n" + prior.map((p, i) => `<step_output step="${i + 1}" agent="${p.agent}">\n${p.output}\n</step_output>`).join("\n\n") + "\n</previous_steps>");
   parts.push(`<your_subtask>\n${subtask}\n</your_subtask>\nComplete your subtask, building directly on any previous step outputs.`);
-  return [{ role:"system", content:AGENTS[agent].system + contextBlock() }, ...hist, { role:"user", content:parts.join("\n\n") }];
+  return [{ role:"system", content:AGENTS[agent].system + contextBlock() }, ...hist, { role:"user", content:userContent(parts.join("\n\n"), imgs, model) }];
 }
-async function runChat(am, text, hist, signal) {
+async function runChat(am, text, hist, signal, imgs = []) {
   const tr = am.trace; let clean = text, forced = null; const m = text.match(TAG_RE);
   if (m) { forced = m[1].toLowerCase(); clean = text.slice(m[0].length).trim() || text; } else if (S.route !== "auto") forced = S.route;
   let steps;
@@ -932,7 +1019,7 @@ async function runChat(am, text, hist, signal) {
     const item = { type:"step", agent:st.agent, label:AGENTS[st.agent].label, model, subtask:st.subtask, text:"", tokens:0, status:"run" }; tr.push(item);
     $("status").textContent = AGENTS[st.agent].label + "...";
     try {
-      const r = await orChat({ model, messages:stepMessages(st.agent, clean, st.subtask, outs, hist), maxTokens:Math.max(AGENTS[st.agent].maxTok || 8000, st.agent === "code" ? S.maxTokens : 0), signal, onDelta: t => { item.text = t; if (last) am.content = t; schedule(am); } });
+      const r = await orChat({ model, messages:stepMessages(st.agent, clean, st.subtask, outs, hist, imgs, model), maxTokens:Math.max(AGENTS[st.agent].maxTok || 8000, st.agent === "code" ? S.maxTokens : 0), signal, onDelta: t => { item.text = t; if (last) am.content = t; schedule(am); } });
       item.text = r.content; item.tokens = r.usage?.total_tokens || 0; item.status = "ok"; am.tokens += item.tokens; outs.push({ agent:st.agent, output:r.content }); if (last) am.content = r.content;
     } catch (e) { item.status = "err"; throw e; }
     schedule(am);
@@ -948,9 +1035,9 @@ Work in a loop: explore with tools, make changes, verify, and finish with a shor
 - Read files before editing them. Use repo_map, search, find_references and dependents to understand how files relate before changing shared code.
 - Prefer edit_file with a small exact snippet over rewriting whole files. When you write a file, provide the complete content, never placeholders or "rest unchanged".
 - Match the existing code style and conventions. Keep changes minimal and focused.
-- All edits are staged for the user to review; nothing is written to disk or GitHub until they apply it.
-- ${ws?.type === "github" ? "Use run_tests after changes: it runs the repo's GitHub Actions workflow and returns failures. Read the failure, fix the cause, and run again until it passes." : "This is a local folder: commands cannot be run from the browser, so reason carefully about correctness and tell the user how to verify."}
-- ${ws?.type === "github" ? "Use git_log and git_show to investigate history, github_pr and github_issues to read pull requests and issues, deployments and pages to check deploys, and create_issue or comment_issue when asked." : "Git history, issue and deploy tools are unavailable without a GitHub workspace."}
+- ${ws?.native && S.autoApply !== false ? "Edits are staged, then written to the folder automatically before commands run and when you finish, with an undo checkpoint." : "All edits are staged for the user to review; nothing is written to disk or GitHub until they apply it."}
+- ${ws?.type === "github" ? "Use run_tests after changes: it runs the repo's GitHub Actions workflow and returns failures. Read the failure, fix the cause, and run again until it passes." : (ws?.native ? "Desktop app: use run_tests to run the project's tests, diagnostics to type-check or lint, and run_command for installs, builds and anything else. Fix failures and repeat until everything passes. For frontend work, start the dev server with run_command background=true, then use browser to open it, read console errors and take screenshots, and iterate until it looks right. If the user attached a reference image, match it." : "This is a local folder in the browser: commands cannot be run, so reason carefully about correctness and tell the user how to verify.")}
+- ${ws?.type === "github" ? "Use git_log and git_show to investigate history, github_pr and github_issues to read pull requests and issues, deployments and pages to check deploys, and create_issue or comment_issue when asked." : (ws?.native ? "Use git_log, git_show, git_diff and git_status to investigate history, and run_command for git revert, commit and branch operations." : "Git history, issue and deploy tools are unavailable without a GitHub workspace.")}
 - Use research for current library docs or error messages instead of guessing. Use remember for durable project facts.
 ${planMode ? "\nPLANNING MODE: do not modify files. Explore as needed, then call submit_plan with a clear numbered plan (files to change, approach, risks, how to verify)." : ""}${plan ? `\nThe user approved this plan. Implement it now:\n${plan}\n` : ""}
 ${contextBlock()}
@@ -961,11 +1048,11 @@ function compact(msgs, budget) {
   let n = msgs.reduce((a, m) => a + (m.content?.length || 0), 0); if (n < budget) return;
   for (let i = 1; i < msgs.length - 8 && n > budget; i++) if (msgs[i].role === "tool" && msgs[i].content.length > 600) { n -= msgs[i].content.length - 80; msgs[i].content = msgs[i].content.slice(0, 400) + "\n...[older tool output trimmed to save context]"; }
 }
-async function runAgent(am, text, hist, signal, plan = null) {
+async function runAgent(am, text, hist, signal, plan = null, imgs = []) {
   const planMode = S.planFirst && !plan, model = resolveModel("code"), tr = am.trace;
   const mcp = await mcpTools(tr), mcpByName = new Map(mcp.map(m => [m.name, m]));
   const tools = toolSpecs(planMode, mcp);
-  const messages = [{ role:"system", content:agentSystem(planMode, plan) }, ...hist, { role:"user", content:text }];
+  const messages = [{ role:"system", content:agentSystem(planMode, plan) }, ...hist, { role:"user", content:userContent(text, imgs, model) }];
   const ctxChars = Math.floor((catalog.get(model)?.context_length || 128000) * 3 * 0.7);
   for (let it = 0; it < AGENT_ITERS; it++) {
     if (signal.aborted) throw Object.assign(new Error("aborted"), { name:"AbortError" });
@@ -976,7 +1063,7 @@ async function runAgent(am, text, hist, signal, plan = null) {
     messages.push({ role:"assistant", content:r.content || "", ...(r.tool_calls.length ? { tool_calls:r.tool_calls } : {}) });
     if (!r.tool_calls.length) { am.content = r.content; if (!tr.some(t => t.type === "tool")) tr.push({ type:"warn", text:"The model answered without using any tools." }); break; }
     if (r.content.trim()) tr.push({ type:"say", text:r.content }); am.content = "";
-    let submitted = null;
+    let submitted = null; const shots = [];
     for (const tc of r.tool_calls) {
       let args = {}; try { args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {}; } catch { args = null; }
       const item = { type:"tool", name:tc.function.name, argsText:args ? argSummary(args) : "(invalid arguments)", status:"run", result:"" }; tr.push(item); schedule(am);
@@ -993,13 +1080,16 @@ async function runAgent(am, text, hist, signal, plan = null) {
         else result = "Unknown tool: " + tc.function.name;
         item.status = "ok";
       } catch (e) { result = "Error: " + e.message; item.status = "err"; }
+      if (result && typeof result === "object") { if (result.image) { shots.push(result.image); item.note = "image attached"; } result = result.text ?? ""; }
       result = clip(String(result), TOOL_OUT); item.result = clip(result, 6000);
       messages.push({ role:"tool", tool_call_id:tc.id, content:result }); schedule(am);
     }
+    if (shots.length) messages.push({ role:"user", content:[{ type:"text", text:"Screenshot(s) from the browser tool:" }, ...shots.map(u => ({ type:"image_url", image_url:{ url:u } }))] });
     if (submitted !== null) { am.content = submitted; am.plan = submitted; am.awaiting = true; break; }
     if (it === AGENT_ITERS - 1) am.error = "Stopped after reaching the step limit. Send a follow-up to continue.";
   }
-  if (W.overlay.size) { toast(`${W.overlay.size} staged change(s) ready for review`); }
+  if (W.ws?.native && S.autoApply !== false && W.overlay.size && !signal.aborted) { try { const n = W.overlay.size; await localApply("Agent run"); toast(`${n} file(s) written to your folder. Undo any time from Changes.`, 4500); } catch (e) { toast(e.message, 5000); } }
+  else if (W.overlay.size) toast(`${W.overlay.size} staged change(s) ready for review`);
   renderChanges();
 }
 
@@ -1008,12 +1098,13 @@ async function startRun(text, { plan = null } = {}) {
   if (!getKey()) { toast("Add your OpenRouter API key in Settings"); openSettings("general"); return; }
   if (S.mode === "agent" && !W.ws && !LS.get("ar_gh")) { toast("Open a workspace first"); openWorkspace(); return; }
   const hist = buildHistory();
-  const um = { id:uid(), role:"user", content:text }; sess.messages.push(um);
+  const imgs = pendingImages.splice(0); renderThumbs();
+  const um = { id:uid(), role:"user", content:text, ...(imgs.length ? { images:imgs } : {}) }; sess.messages.push(um);
   if (sess.title === "New chat") sess.title = text.slice(0, 56);
   const am = { id:uid(), role:"assistant", content:"", trace:[], pending:true, tokens:0, ui:{}, mode:S.mode };
   sess.messages.push(am); draw(um); draw(am); $("chat").scrollTop = $("chat").scrollHeight;
   busy = true; aborter = new AbortController(); setSend();
-  try { if (S.mode === "agent") await runAgent(am, text, hist, aborter.signal, plan); else await runChat(am, text, hist, aborter.signal); }
+  try { if (S.mode === "agent") await runAgent(am, text, hist, aborter.signal, plan, imgs); else await runChat(am, text, hist, aborter.signal, imgs); }
   catch (e) { if (e.name === "AbortError") am.stopped = true; else am.error = e instanceof AgentError ? e.message : "Unexpected error: " + e.message; }
   finally { am.pending = false; busy = false; aborter = null; $("status").textContent = ""; (am.trace || []).forEach(t => { if (t.status === "run") t.status = "err"; }); draw(am); setSend(); await saveSess(); }
 }
@@ -1052,7 +1143,7 @@ function renderSettings() {
     <div class="two"><div class="row"><label class="l" for="sTheme">Theme</label><select id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
     <div class="row"><label class="l" for="sTok">Max output tokens</label><input type="number" id="sTok" min="1000" max="64000" step="1000" value="${S.maxTokens}"><div class="hint">Higher lets the coder write longer files.</div></div></div>
     <label class="switch"><input type="checkbox" id="sTests" ${S.autoTests ? "checked" : ""}><span>Run tests without asking each time</span></label>
-    <label class="switch"><input type="checkbox" id="sMcp" ${S.autoMcp ? "checked" : ""}><span>Run integration (MCP) tools without asking</span></label>`;
+    <label class="switch"><input type="checkbox" id="sMcp" ${S.autoMcp ? "checked" : ""}><span>Run integration (MCP) tools without asking</span></label>${DESK ? `<h3 style="margin-top:14px">Desktop</h3><label class="switch"><input type="checkbox" id="sApply" ${S.autoApply !== false ? "checked" : ""}><span>Write agent edits to disk automatically (an undo checkpoint is saved first)</span></label><div class="row"><label class="l" for="sDocker">Run commands in a Docker image</label><input type="text" id="sDocker" value="${esc(S.docker || "")}" placeholder="Empty runs on this computer, e.g. node:22"><div class="hint">Isolates commands in a container with your folder mounted. Needs Docker Desktop. Approval mode for commands is in the Agent menu.</div></div>` : ""}`;
   else if (setTab === "models") {
     h = `<div class="hint" style="margin:0 0 12px">Leave a field empty to automatically use the newest matching model from OpenRouter. Type to search all available models.</div>`;
     for (const k of Object.keys(AGENTS)) { const auto = autoModel(k), cur = (S.models[k] || "").trim() || auto, c = catalog.get(cur)?.context_length;
@@ -1090,12 +1181,13 @@ function bindSettings() {
     else if (t.id === "sGh") LS.set("ar_gh", t.value.trim());
     else if (t.id === "sTok") { S.maxTokens = Math.max(1000, +t.value || 16000); saveS(); }
     else if (t.id === "sRules") { S.rules = t.value; saveS(); }
+    else if (t.id === "sDocker") { S.docker = t.value.trim(); saveS(false); }
     else if (t.dataset.model) { const v = t.value.trim(); if (v) S.models[t.dataset.model] = v; else delete S.models[t.dataset.model]; saveS(); }
   });
   P.addEventListener("change", e => {
     const t = e.target;
     if (t.id === "sFree") { S.free = t.checked; saveS(); } else if (t.id === "sTheme") { S.theme = t.value; saveS(); applyTheme(); }
-    else if (t.id === "sTests") { S.autoTests = t.checked; saveS(false); } else if (t.id === "sMcp") { S.autoMcp = t.checked; saveS(false); }
+    else if (t.id === "sTests") { S.autoTests = t.checked; saveS(false); } else if (t.id === "sMcp") { S.autoMcp = t.checked; saveS(false); } else if (t.id === "sApply") { S.autoApply = t.checked; saveS(false); }
   });
   P.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -1112,7 +1204,7 @@ function bindSettings() {
 }
 
 /* ============================== WORKSPACE UI ============================== */
-let wsTab = "github", repoCache = null, pendingLocal = null;
+let wsTab = DESK ? "local" : "github", repoCache = null, pendingLocal = null;
 async function openWorkspace() { await renderWs(); $("mWs").hidden = false; }
 async function renderWs() {
   const P = $("wsPane"), hasFS = !!window.showDirectoryPicker;
@@ -1121,11 +1213,12 @@ async function renderWs() {
     h += LS.get("ar_gh") ? `<div class="row"><label class="l" for="repoQ">Repository</label><input type="text" id="repoQ" placeholder="Filter your repositories..."><select id="repoSel" size="7" style="width:100%;margin-top:8px;padding:4px"><option disabled>Loading...</option></select></div><div class="row"><label class="l" for="brSel">Branch</label><select id="brSel"></select></div><button class="btn primary" id="openGh">Open repository</button>`
       : `<p class="mut">Add a GitHub token in Settings to browse your repositories, or enter a public repo below.</p><div class="two"><input type="text" id="pubRepo" placeholder="owner/repo"><input type="text" id="pubBranch" placeholder="branch (optional)"></div><div style="margin-top:10px;display:flex;gap:8px"><button class="btn primary" id="openPub">Open</button><button class="btn" data-set="github">Open GitHub settings</button></div>`;
   } else {
-    h += hasFS ? `<p class="mut">Pick a folder on this computer. The agent reads it, and changes are written only when you apply them (with an undo checkpoint).</p><button class="btn primary" id="pickDir">Choose folder</button>${pendingLocal ? `<button class="btn" id="resumeDir" style="margin-left:8px">Resume ${esc(pendingLocal.name)}</button>` : ""}` : `<p class="mut">Local folders need a Chromium-based browser (Chrome, Edge, Arc, Brave). Use a GitHub repository instead in this browser.</p>`;
+    h += DESK ? `<p class="mut">Pick a folder on this computer. The agent can read and edit it, run tests and commands, and use git. Edits are checkpointed so you can undo them.</p><button class="btn primary" id="pickNative">Choose folder</button><div class="list" id="recentList"></div>` : hasFS ? `<p class="mut">Pick a folder on this computer. The agent reads it, and changes are written only when you apply them (with an undo checkpoint).</p><button class="btn primary" id="pickDir">Choose folder</button>${pendingLocal ? `<button class="btn" id="resumeDir" style="margin-left:8px">Resume ${esc(pendingLocal.name)}</button>` : ""}` : `<p class="mut">Local folders need a Chromium-based browser (Chrome, Edge, Arc, Brave). Use a GitHub repository instead in this browser.</p>`;
   }
   if (W.ws) h += `<hr style="border:0;border-top:1px solid var(--bd);margin:18px 0"><div class="li"><span>Open now: <b>${esc(W.ws.label)}</b></span><button class="btn sm danger" id="closeWs">Close</button></div>`;
   P.innerHTML = h;
   if (wsTab === "github" && LS.get("ar_gh")) loadRepos();
+  if (DESK && wsTab === "local") DESK.recents().then(l => { const el = $("recentList"); if (el) el.innerHTML = l.length ? `<div class="grp" style="margin-left:0">Recent</div>` + l.map(r => `<div class="li"><span title="${esc(r.root)}"><b>${esc(r.name)}</b> <span class="mut small">${esc(r.root)}</span></span><button class="btn sm" data-recent="${esc(r.root)}">Open</button></div>`).join("") : ""; }).catch(() => {});
 }
 async function loadRepos() {
   try {
@@ -1143,6 +1236,9 @@ async function openGhWs(owner, repo, branch) {
   toast("Opening repository..."); const ws = new GHWorkspace(owner, repo, branch);
   try { await W.open(ws); S.lastWs = { t:"gh", owner, repo, branch }; saveS(false); $("mWs").hidden = true; toast(`Opened ${owner}/${repo}`); } catch (e) { toast(e.message, 5000); }
 }
+async function openNative(root, name) {
+  try { toast("Reading folder..."); await W.open(new NativeWorkspace(root, name)); S.lastWs = { t:"native", root, name }; saveS(false); $("mWs").hidden = true; toast("Opened " + name); } catch (e) { toast(e.message, 5000); }
+}
 async function openLocal(handle) {
   try { const perm = await handle.requestPermission({ mode:"readwrite" }); if (perm !== "granted") return toast("Permission denied"); toast("Reading folder..."); await W.open(new LocalWorkspace(handle)); await kvSet("lastHandle", handle); S.lastWs = { t:"local" }; saveS(false); $("mWs").hidden = true; toast("Opened " + handle.name); } catch (e) { toast(e.message, 5000); }
 }
@@ -1151,7 +1247,17 @@ async function openLocal(handle) {
 let profile = (() => { try { return JSON.parse(LS.get("ar_profile") || "null"); } catch { return null; } })();
 let gTok = null, gExp = 0, syncMsg = "Not synced yet.";
 const DRIVE_FILE = "agent-router-data.json";
+async function gRequestDesktop() {
+  const state = uid() + uid();
+  const q = new URLSearchParams({ client_id:GOOGLE_CLIENT_ID, redirect_uri:location.origin + "/oauth-callback", response_type:"token", scope:G_SCOPE, state, include_granted_scopes:"true" });
+  if (profile?.email) q.set("login_hint", profile.email);
+  toast("Finish signing in in your browser...", 5000);
+  const r = await DESK.googleAuth("https://accounts.google.com/o/oauth2/v2/auth?" + q, state);
+  if (r.error || !r.access_token) throw new Error("Google sign-in failed: " + (r.error || "no token returned"));
+  gTok = r.access_token; gExp = Date.now() + (+r.expires_in - 60) * 1000; return gTok;
+}
 function gRequest() {
+  if (DESK) return gRequestDesktop();
   return new Promise((res, rej) => {
     if (!window.google?.accounts?.oauth2) return rej(new Error("Google sign-in did not load. Check your connection or ad blocker."));
     google.accounts.oauth2.initTokenClient({ client_id:GOOGLE_CLIENT_ID, scope:G_SCOPE, hint:profile?.email, callback: r => { if (r.error) return rej(new Error(r.error_description || r.error)); gTok = r.access_token; gExp = Date.now() + (r.expires_in - 60) * 1000; res(gTok); }, error_callback: e => rej(new Error(e.type === "popup_closed" ? "Sign-in was cancelled." : "Google sign-in failed: " + (e.type || "unknown"))) }).requestAccessToken({ prompt:"" });
@@ -1190,7 +1296,7 @@ async function syncNow() {
   }
   kvSet("tombs", TOMBS);
   let sessions = [...SESS.values()].filter(s => s.messages.length).sort((a, b) => b.updated - a.updated);
-  const payload = () => JSON.stringify({ v:1, sessions, memory:MEM, tombs:TOMBS, settings:{ models:S.models, free:S.free, maxTokens:S.maxTokens, rules:S.rules, theme:S.theme, _ts:S._ts } });
+  const payload = () => JSON.stringify({ v:1, sessions, memory:MEM, tombs:TOMBS, settings:{ models:S.models, free:S.free, maxTokens:S.maxTokens, rules:S.rules, theme:S.theme, _ts:S._ts } }, (k, v) => k === "images" ? undefined : v);
   let body = payload(); while (body.length > 7e6 && sessions.length > 5) { sessions = sessions.slice(0, Math.floor(sessions.length * .8)); body = payload(); }
   const bnd = "arb" + uid();
   if (id) await dFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { method:"PATCH", headers:{ "Content-Type":"application/json" }, body });
@@ -1210,6 +1316,10 @@ $("apAllow").onclick = () => apDone(true); $("apDeny").onclick = () => apDone(fa
 $("send").onclick = send;
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 $("input").addEventListener("input", autoGrow);
+$("input").addEventListener("paste", e => { const fs = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith("image/")); if (fs.length) { e.preventDefault(); fs.forEach(addImage); } });
+$("attachBtn").onclick = () => $("fileIn").click();
+$("fileIn").onchange = e => { [...e.target.files].forEach(addImage); e.target.value = ""; };
+$("thumbs").onclick = e => { const b = e.target.closest("[data-rm]"); if (b) { pendingImages.splice(+b.dataset.rm, 1); renderThumbs(); } };
 $("newChat").onclick = () => { if (busy) return; sess = newSession(); loadSession(sess); $("input").focus(); if (innerWidth < 820) toggleSide(false); };
 function toggleSide(v) { S.sideOpen = v ?? !S.sideOpen; $("app").classList.toggle("noside", !S.sideOpen); saveS(false); }
 $("toggleSide").onclick = () => toggleSide();
@@ -1255,11 +1365,14 @@ $("wsPane").addEventListener("click", async e => {
   else if (b.id === "openPub") { const [ow, rp] = $("pubRepo").value.trim().split("/"); if (!ow || !rp) return toast("Use owner/repo"); let br = $("pubBranch").value.trim(); try { if (!br) br = (await gh(`/repos/${ow}/${rp}`)).default_branch; openGhWs(ow, rp, br); } catch (er) { toast(er.message, 5000); } }
   else if (b.id === "pickDir") { try { openLocal(await window.showDirectoryPicker({ mode:"readwrite" })); } catch {} }
   else if (b.id === "resumeDir") openLocal(pendingLocal);
+  else if (b.id === "pickNative") { try { const r = await DESK.pickFolder(); if (r) openNative(r.root, r.name); } catch (er) { toast(er.message, 5000); } }
+  else if (b.dataset.recent) { try { const r = await DESK.openRecent(b.dataset.recent); openNative(r.root, r.name); } catch (er) { toast(er.message, 5000); } }
   else if (b.id === "closeWs") { W.close(); S.lastWs = null; saveS(false); renderWs(); }
 });
 
 /* ============================== BOOT ============================== */
 (async function boot() {
+  if (DESK) document.documentElement.classList.add("desktop");
   applyTheme(); applyMode(); setSend(); updateAcct(); updateWsUI(); bindSettings(); $("app").classList.toggle("noside", !S.sideOpen || innerWidth < 820);
   await loadMem();
   try { for (const s of await idb.all("sessions")) SESS.set(s.id, s); } catch {}
@@ -1269,6 +1382,7 @@ $("wsPane").addEventListener("click", async e => {
   const lw = S.lastWs;
   try {
     if (lw?.t === "gh") await W.open(new GHWorkspace(lw.owner, lw.repo, lw.branch));
+    else if (lw?.t === "native" && DESK) { const r = await DESK.openRecent(lw.root); await W.open(new NativeWorkspace(r.root, r.name)); }
     else if (lw?.t === "local" && window.showDirectoryPicker) { const h = await kvGet("lastHandle", null); if (h) { if ((await h.queryPermission({ mode:"readwrite" })) === "granted") await W.open(new LocalWorkspace(h)); else pendingLocal = h; } }
   } catch { /* workspace can be reopened manually */ }
 })();
